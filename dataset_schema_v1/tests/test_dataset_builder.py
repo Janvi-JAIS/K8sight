@@ -341,6 +341,103 @@ def test_adjacent_rows_from_distinct_runs_never_combine_into_window(workspace):
     assert all(item.eligible_window_count == 0 for item in result.runs)
 
 
+def test_run_with_verified_acceptance_record_proceeds_despite_false_metadata_flag():
+    import hashlib
+    temporary, root, output, rows, expected, evidence = make_workspace(training_eligible=False)
+    try:
+        store_dir = root / "dataset_schema_v1" / "acceptance_records"
+        store_dir.mkdir(parents=True, exist_ok=True)
+        meta_path = root / METADATA_REL
+        manifest_path = output / "manifest.json"
+        obs_path = output / "observations.csv"
+        summary_path = root / "run_records" / "synthetic" / "collection_summary.json"
+        summary_path.write_text("{}", encoding="utf-8")
+
+        def _sha(p):
+            return hashlib.sha256(p.read_bytes()).hexdigest()
+
+        artifacts = [
+            {"role": "manifest", "path": f"{OUTPUT_REL}/manifest.json", "sha256": _sha(manifest_path)},
+            {"role": "observations", "path": f"{OUTPUT_REL}/observations.csv", "sha256": _sha(obs_path)},
+            {"role": "experiment_metadata", "path": METADATA_REL, "sha256": _sha(meta_path)},
+            {"role": "collection_summary", "path": "run_records/synthetic/collection_summary.json", "sha256": _sha(summary_path)},
+        ]
+
+        record = {
+            "record_schema_version": "1.0.0",
+            "acceptance_record_id": f"{RUN_ID}-accept-cpu-01",
+            "run_id": RUN_ID,
+            "pattern": PATTERN,
+            "designated_output_path": OUTPUT_REL,
+            "source_artifacts": artifacts,
+            "validation": {
+                "result": "pass",
+                "schema_version": "1.0.0",
+                "audited_at_utc": "2026-10-19T22:30:00Z",
+                "validator_version": "dataset_schema_v1.validate_run-1.0.0",
+            },
+            "eligibility_audit": {
+                "result": "review_required",
+                "audited_at_utc": "2026-10-19T22:30:00Z",
+                "audit_version": "dataset_schema_v1.eligibility_audit-1.0.0",
+                "source_integrity": "verified",
+            },
+            "throttling_evidence": {
+                "observed_status": "unknown",
+                "calculation_reviewed": "not_applicable",
+                "aligned_counter_coverage": "not_applicable",
+                "reset_gap_checks": "not_applicable",
+                "interpretation_criteria_reviewed": "not_applicable",
+            },
+            "decision": {
+                "status": "accepted_for_cpu_memory_classification",
+                "authorized_scope": "cpu_memory_classification",
+                "decision_at_utc": "2026-10-19T22:45:00Z",
+                "approver": {
+                    "kind": "human",
+                    "identifier": "Janvee Jaiswal",
+                    "role": "project_lead",
+                },
+                "policy_version": "k8sight-acceptance-policy-v1",
+                "rationale": "Validated schema v1 observations with verified source hashes.",
+            },
+            "evidence_reviewed": ["manifest.json", "observations.csv"],
+            "caveats_accepted": ["Launcher duration caveat."],
+            "outstanding_blockers": [],
+            "deferred_questions": [],
+            "target_identity": {
+                "namespace": {"status": "observed", "value": "default", "reason": None},
+                "pod": {"status": "observed", "value": "pod-synthetic", "reason": None},
+                "pod_uid": {"status": "observed", "value": "uid-synthetic", "reason": None},
+                "container": {"status": "observed", "value": "container-synthetic", "reason": None},
+                "container_id": {"status": "observed", "value": "containerd://synthetic", "reason": None},
+                "image": {"status": "not_collected", "value": None, "reason": "Not collected"},
+                "node": {"status": "not_collected", "value": None, "reason": "Not collected"},
+            },
+            "resource_configuration": {
+                "cpu_request": {"status": "not_collected", "value": None, "reason": "Not collected"},
+                "cpu_limit": {"status": "observed", "value": "500m", "reason": None},
+                "memory_request": {"status": "not_collected", "value": None, "reason": "Not collected"},
+                "memory_limit": {"status": "not_collected", "value": None, "reason": "Not collected"},
+            },
+            "feature_target_scope": {
+                "features": ["cpu_usage_cores", "memory_working_set_bytes"],
+                "targets": ["pattern"],
+                "excluded_phases": ["pre_start", "cooldown", "post_shutdown", "unknown"],
+                "missing_value_policy": "Exclude required missing features; never impute.",
+            },
+            "supersedes_record_id": None,
+        }
+        (store_dir / f"{RUN_ID}-accept-cpu-01.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+        run = build(root, expected, evidence).runs[0]
+        assert run.status in {"review_required", "eligible_for_windowing"}
+        assert run.selected_observation_count > 0
+        assert run.eligible_window_count > 0
+    finally:
+        temporary.cleanup()
+
+
 def test_accepted_but_training_ineligible_run_produces_no_windows():
     temporary, root, _, _, expected, evidence = make_workspace(training_eligible=False)
     try:

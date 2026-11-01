@@ -1,0 +1,31 @@
+/* K8sight - card.css */
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  overflow: hidden;
+}
+
+.card-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.card-body {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.arch-card {
+  max-width: 320px;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: 14px 12px;
+  }
+}

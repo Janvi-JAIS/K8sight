@@ -233,6 +233,15 @@ def build_in_memory(
             path_errors[run_id] = str(exc)
 
     duplicate_owners = {run_id for owners in path_owners.values() if len(owners) > 1 for run_id in owners}
+    acceptance_history: tuple[dict[str, Any], ...] | None = None
+    store_dir = root / "dataset_schema_v1" / "acceptance_records"
+    if store_dir.is_dir():
+        try:
+            from dataset_schema_v1.acceptance_record_store import load_validated_acceptance_history
+            acceptance_history = load_validated_acceptance_history(root)
+        except Exception:
+            acceptance_history = None
+
     results: list[RunBuildResult] = []
     for run_id in run_ids:
         expected = expected_run_metadata.get(run_id)
@@ -306,8 +315,34 @@ def build_in_memory(
                 {"decision": "not_accepted"}, dict(supplied), len(rows), 0,
                 {"run_not_explicitly_accepted": len(rows)}, 0, 0, {}, (), ()))
             continue
+        has_valid_acceptance = False
+        if acceptance_history is not None and acceptance is not None and run_id in acceptance:
+            try:
+                from dataset_schema_v1.acceptance_records import authorize_purpose
+                matching = [
+                    r for r in acceptance_history
+                    if r.get("run_id") == run_id
+                    and r.get("pattern") == pattern
+                    and r.get("designated_output_path") == relative_output
+                ]
+                for candidate in matching:
+                    auth_res = authorize_purpose(
+                        candidate,
+                        matching,
+                        "cpu_memory_classification",
+                        root,
+                        expected_run_id=run_id,
+                        expected_pattern=pattern,
+                        expected_output_path=relative_output,
+                    )
+                    if auth_res.authorized:
+                        has_valid_acceptance = True
+                        break
+            except Exception:
+                has_valid_acceptance = False
+
         training = supplied["training_eligibility"]
-        if training["observed"] is not True:
+        if training["observed"] is not True and not has_valid_acceptance:
             results.append(_blocked(run_id, expected, "training_ineligible", output=output_ref, input_count=len(rows),
                                     source_verification={"status": "verified", "schema_validity": fresh["schema_validity"], "source_integrity": fresh["source_integrity"]},
                                     acceptance={"decision": "accepted"}, eligibility=supplied))
@@ -316,7 +351,7 @@ def build_in_memory(
         metadata_for_windows = {
             run_id: {
                 "schema_validity": fresh["schema_validity"],
-                "training_eligible": training["observed"],
+                "training_eligible": True if has_valid_acceptance else training["observed"],
                 "pattern": pattern,
                 "replicate": expected["replicate"],
                 "seed": expected["seed"],

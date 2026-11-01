@@ -1,0 +1,115 @@
+{
+  "validation": {
+    "scheme": "stratified run-level split (10 train runs, 5 test runs)",
+    "train_windows": 94,
+    "test_windows": 48,
+    "zero_run_overlap": true
+  },
+  "models": {
+    "logistic_regression": {
+      "n_train": 94,
+      "n_test": 48,
+      "accuracy": 0.75,
+      "balanced_accuracy": 0.7577777777777778,
+      "macro_f1": 0.7351820728291316
+    },
+    "random_forest": {
+      "n_train": 94,
+      "n_test": 48,
+      "accuracy": 0.7708333333333334,
+      "balanced_accuracy": 0.7777777777777779,
+      "macro_f1": 0.7372256728778468
+    }
+  },
+  "selection": {
+    "selected": "logistic_regression",
+    "rule": "higher test macro-F1; difference < 0.02 -> simpler logistic regression"
+  },
+  "selected_model_test_metrics": {
+    "stable": {
+      "precision": 0.75,
+      "recall": 0.3,
+      "f1-score": 0.42857142857142855,
+      "support": 10.0
+    },
+    "increasing": {
+      "precision": 0.8181818181818182,
+      "recall": 1.0,
+      "f1-score": 0.9,
+      "support": 9.0
+    },
+    "periodic": {
+      "precision": 0.8181818181818182,
+      "recall": 0.9,
+      "f1-score": 0.8571428571428571,
+      "support": 10.0
+    },
+    "spike": {
+      "precision": 1.0,
+      "recall": 0.7,
+      "f1-score": 0.8235294117647058,
+      "support": 10.0
+    },
+    "random_spike": {
+      "precision": 0.5333333333333333,
+      "recall": 0.8888888888888888,
+      "f1-score": 0.6666666666666666,
+      "support": 9.0
+    },
+    "accuracy": 0.75,
+    "macro avg": {
+      "precision": 0.7839393939393939,
+      "recall": 0.7577777777777779,
+      "f1-score": 0.7351820728291316,
+      "support": 48.0
+    },
+    "weighted avg": {
+      "precision": 0.7884469696969697,
+      "recall": 0.75,
+      "f1-score": 0.7331757703081232,
+      "support": 48.0
+    }
+  },
+  "references": {
+    "dummy_stratified": {
+      "n_train": 94,
+      "n_test": 48,
+      "accuracy": 0.16666666666666666,
+      "balanced_accuracy": 0.16666666666666669,
+      "macro_f1": 0.15323444976076556
+    },
+    "label_shuffle_control": {
+      "mean": 0.21811491264781102,
+      "std": 0.10228645407225215,
+      "max": 0.4822331691297208,
+      "repeats": 20
+    }
+  },
+  "windows_per_class": {
+    "stable": 19,
+    "increasing": 29,
+    "periodic": 29,
+    "spike": 38,
+    "random_spike": 27
+  },
+  "train_windows_per_class": {
+    "stable": 9,
+    "increasing": 20,
+    "periodic": 19,
+    "spike": 28,
+    "random_spike": 18
+  },
+  "test_windows_per_class": {
+    "stable": 10,
+    "increasing": 9,
+    "periodic": 10,
+    "spike": 10,
+    "random_spike": 9
+  },
+  "limitations": [
+    "Test set contains exactly one run per workload class (5 test runs total, 48 feature windows).",
+    "The stable class has only two accepted runs in total (1 train run with 9 windows, 1 test run with 10 windows).",
+    "Generalisation is evaluated across Day 4-5 experimental runs on this cluster setup; production generalisation remains unverified.",
+    "CFS throttling evidence is unknown; throttling analysis is blocked."
+  ]
+}

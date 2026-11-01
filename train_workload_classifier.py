@@ -185,6 +185,13 @@ def classify_trace(bundle, cpu_millicores, memory_mib):
 '''
 
 
+_feature_exec_ns: dict[str, Any] = {}
+exec(FEATURE_MODULE_SOURCE, _feature_exec_ns)
+extract_window_features = _feature_exec_ns["extract_window_features"]
+_safe_corr = _feature_exec_ns["_safe_corr"]
+classify_trace = _feature_exec_ns["classify_trace"]
+
+
 def fail(msg: str) -> None:
     raise SystemExit(f"\n[FAIL] {msg}")
 
@@ -424,13 +431,435 @@ def write_readme(path: Path, context: dict) -> None:
     path.write_text("\n".join(lines) + "\n")
 
 
+def load_and_validate_feature_windows(path: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if not path.exists():
+        fail(f"Feature window dataset not found: {path}")
+    df = pd.read_csv(path)
+    required_cols = ["split", "pattern", "run_id"] + FEATURE_NAMES
+    missing_cols = [c for c in required_cols if c not in df.columns]
+    if missing_cols:
+        fail(f"Missing required columns in dataset: {missing_cols}")
+
+    problems = []
+    if df[FEATURE_NAMES].isna().any().any():
+        problems.append("missing values present in feature columns")
+    if not np.isfinite(df[FEATURE_NAMES].to_numpy()).all():
+        problems.append("non-finite values present in feature columns")
+
+    splits = set(df["split"].unique())
+    if not splits.issubset({"train", "test"}):
+        problems.append(f"unexpected split values: {splits - {'train', 'test'}}")
+    if "train" not in splits or "test" not in splits:
+        problems.append("both 'train' and 'test' splits must be present")
+
+    labels = set(df["pattern"].unique())
+    if labels != set(CLASS_ORDER):
+        problems.append(f"labels {sorted(labels)} != expected {sorted(CLASS_ORDER)}")
+
+    train_df = df[df["split"] == "train"].copy()
+    test_df = df[df["split"] == "test"].copy()
+
+    if set(train_df["pattern"].unique()) != set(CLASS_ORDER):
+        problems.append("not all 5 workload classes are present in train split")
+    if set(test_df["pattern"].unique()) != set(CLASS_ORDER):
+        problems.append("not all 5 workload classes are present in test split")
+
+    train_runs = set(train_df["run_id"].unique())
+    test_runs = set(test_df["run_id"].unique())
+    overlap = train_runs.intersection(test_runs)
+    if overlap:
+        problems.append(f"run overlap between train and test splits: {overlap}")
+
+    if problems:
+        fail("Feature window dataset validation failed: " + "; ".join(problems))
+
+    return train_df, test_df
+
+
+def evaluate_split(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    kind: str,
+    shuffle_seed: int | None = None,
+) -> dict:
+    X_train = train_df[FEATURE_NAMES].to_numpy(dtype=float)
+    y_train = train_df["pattern"].to_numpy()
+    X_test = test_df[FEATURE_NAMES].to_numpy(dtype=float)
+    y_test = test_df["pattern"].to_numpy()
+
+    rng = np.random.RandomState(shuffle_seed) if shuffle_seed is not None else None
+    if rng is not None:
+        y_train = rng.permutation(y_train)
+
+    model = make_model(kind)
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+
+    return {
+        "y_true": y_test.tolist(),
+        "y_pred": y_pred.tolist(),
+        "n_train": int(len(train_df)),
+        "n_test": int(len(test_df)),
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_test, y_pred)),
+        "macro_f1": float(
+            f1_score(y_test, y_pred, labels=CLASS_ORDER, average="macro", zero_division=0)
+        ),
+    }
+
+
+def write_split_readme(path: Path, context: dict) -> None:
+    selected = context["selected"]
+    results = context["results"]
+    dummy = context["dummy"]
+    shuffle = context["shuffle"]
+    train_runs = context["train_runs"]
+    test_runs = context["test_runs"]
+    nl = "\n"
+    lines = [
+        "# K8sight workload-pattern classifier (Stratified Run-Level Split)",
+        "",
+        "This classifier trains and evaluates across 15 accepted Day 4–5 runs using",
+        "a stratified run-level train/test partition.",
+        "",
+        "## Method",
+        f"- Input: `{context['dataset_path']}`, {context['n_windows']} total feature windows.",
+        f"- Classes: {', '.join(CLASS_ORDER)}.",
+        f"- Window: {WINDOW} samples = {WINDOW * STEP_SECONDS} seconds; stride={STRIDE}.",
+        f"- Partitioning: Stratified run-level split ({len(train_runs)} train runs, {len(test_runs)} test runs).",
+        "- Features: 16 CPU/memory features only. All run/window IDs, timestamps, and summary statistics are excluded.",
+        "- Candidate models: logistic regression and random forest; stratified dummy reference.",
+        f"- Selection: higher test macro-F1; differences below {TIE_MARGIN} favour logistic regression.",
+        f"- Selected model: **{selected}**.",
+        "",
+        "## Important Methodological Limitations",
+        "- **Test partition size**: exactly one run per workload class is held out in the test partition (5 test runs total, 48 feature windows).",
+        "- **Limited stable cohort**: the `stable` workload class contains only 2 accepted runs in total across the entire cohort (1 train run with 9 windows, 1 test run with 10 windows).",
+        "- **Cluster & environment scope**: results demonstrate cross-replicate generalisation across Day 4–5 runs in this specific cluster configuration, but do not establish production generalisation across different clusters, kernel versions, or unobserved workloads.",
+        "- **Throttling evidence**: CFS throttling evidence remains unknown; throttling-specific analysis is blocked.",
+        "",
+        "## Results (Evaluated on Held-Out Test Partition)",
+        "",
+        "| Model | Accuracy | Balanced accuracy | Macro-F1 |",
+        "|---|---:|---:|---:|",
+    ]
+    for name in sorted(results):
+        r = results[name]
+        lines.append(f"| {name} | {r['accuracy']:.3f} | {r['balanced_accuracy']:.3f} | {r['macro_f1']:.3f} |")
+    lines.append(
+        f"| dummy_stratified (reference) | {dummy['accuracy']:.3f} | {dummy['balanced_accuracy']:.3f} | {dummy['macro_f1']:.3f} |"
+    )
+    lines += [
+        "",
+        f"Label-shuffle control: mean macro-F1={shuffle['mean']:.3f}, std={shuffle['std']:.3f}, max={shuffle['max']:.3f} over {shuffle['repeats']} repeats.",
+        "",
+        "## Split Membership",
+        f"### Test Runs ({len(test_runs)}):",
+    ]
+    for r in sorted(test_runs):
+        lines.append(f"- `{r}`")
+    lines += [
+        f"### Train Runs ({len(train_runs)}):",
+    ]
+    for r in sorted(train_runs):
+        lines.append(f"- `{r}`")
+    lines += [
+        "",
+        "## Features",
+        "",
+        "| Feature | Group | Why it is useful |",
+        "|---|---|---|",
+    ]
+    for name in FEATURE_NAMES:
+        group, why = FEATURE_INFO[name]
+        lines.append(f"| `{name}` | {group} | {why} |")
+    lines += [
+        "",
+        "## Files",
+        "- `workload_classifier.joblib`: saved model + configuration.",
+        "- `workload_features.py`: exact feature-processing code used.",
+        "- `feature_class_means.csv`: mean features per class.",
+        "- `feature_weights.csv`: descriptive model feature weights/importances.",
+        "- `feature_config.json`: feature/window configuration.",
+        "- `classification_report.txt`: per-class precision/recall/F1 on test partition.",
+        "- `confusion_matrix.csv`: confusion matrix counts on test partition.",
+        "- `confusion_matrix.png`: confusion matrix image when matplotlib is installed.",
+        "- `metrics.json`: metrics, controls, and limitations.",
+        "- `run_manifest.json`: input hash and package versions.",
+        "",
+        "## Reproducibility",
+        f"Seed: {SEED}. Python {platform.python_version()}, scikit-learn {sklearn.__version__}, pandas {pd.__version__}, numpy {np.__version__}.",
+    ]
+    path.write_text(nl.join(lines) + nl)
+
+
+def train_from_feature_windows(
+    dataset_path: Path,
+    out_dir: Path,
+    *,
+    n_shuffle_repeats: int = N_SHUFFLE_REPEATS,
+) -> int:
+    dataset_path = dataset_path.resolve()
+    out_dir = out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"\n=== 1/8 Loading and validating feature window dataset: {dataset_path}")
+    train_df, test_df = load_and_validate_feature_windows(dataset_path)
+    total_df = pd.concat([train_df, test_df], ignore_index=True)
+    n_windows = len(total_df)
+    train_runs = sorted(train_df["run_id"].unique())
+    test_runs = sorted(test_df["run_id"].unique())
+
+    print(f"    Loaded {n_windows} windows across {len(train_runs) + len(test_runs)} unique runs.")
+    print(f"    Train partition: {len(train_df)} windows across {len(train_runs)} runs.")
+    print(f"    Test partition:  {len(test_df)} windows across {len(test_runs)} runs.")
+    print("    Class distribution (Train): " + ", ".join(f"{k}={(train_df['pattern'] == k).sum()}" for k in CLASS_ORDER))
+    print("    Class distribution (Test):  " + ", ".join(f"{k}={(test_df['pattern'] == k).sum()}" for k in CLASS_ORDER))
+
+    print("\n=== 2/8 Feature summary and artifact code setup")
+    feature_path = out_dir / "workload_features.py"
+    feature_path.write_text(FEATURE_MODULE_SOURCE)
+    spec = importlib.util.spec_from_file_location("workload_features", feature_path)
+    wf = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(wf)
+    total_df.groupby("pattern")[FEATURE_NAMES].mean().reindex(CLASS_ORDER).to_csv(out_dir / "feature_class_means.csv")
+
+    print("\n=== 3/8 Evaluating candidate models on held-out test partition")
+    results = {name: evaluate_split(train_df, test_df, name) for name in CANDIDATES}
+    dummy = evaluate_split(train_df, test_df, "dummy_stratified")
+    for name in sorted(results):
+        r = results[name]
+        print(f"    {name:<22} accuracy={r['accuracy']:.3f} bal_acc={r['balanced_accuracy']:.3f} macro_F1={r['macro_f1']:.3f}")
+    print(f"    {'dummy_stratified (ref)':<22} accuracy={dummy['accuracy']:.3f} bal_acc={dummy['balanced_accuracy']:.3f} macro_F1={dummy['macro_f1']:.3f}")
+
+    lr, rf = results["logistic_regression"], results["random_forest"]
+    if abs(rf["macro_f1"] - lr["macro_f1"]) < TIE_MARGIN:
+        selected = "logistic_regression"
+    else:
+        selected = "random_forest" if rf["macro_f1"] > lr["macro_f1"] else "logistic_regression"
+    print(f"    selected={selected}")
+
+    print("\n=== 4/8 Evaluation of selected model on test partition")
+    selected_result = results[selected]
+    report_txt = classification_report(
+        selected_result["y_true"], selected_result["y_pred"],
+        labels=CLASS_ORDER, zero_division=0, digits=3,
+    )
+    print(report_txt)
+    cm = confusion_matrix(selected_result["y_true"], selected_result["y_pred"], labels=CLASS_ORDER)
+    cm_df = pd.DataFrame(cm, index=[f"true_{c}" for c in CLASS_ORDER], columns=[f"pred_{c}" for c in CLASS_ORDER])
+    cm_df.to_csv(out_dir / "confusion_matrix.csv")
+
+    print(f"\n=== 5/8 Label-shuffle control ({n_shuffle_repeats} repeats)")
+    shuffled_scores = [
+        evaluate_split(train_df, test_df, selected, shuffle_seed=SEED + i)["macro_f1"]
+        for i in range(n_shuffle_repeats)
+    ]
+    shuffle = {
+        "mean": float(np.mean(shuffled_scores)),
+        "std": float(np.std(shuffled_scores)),
+        "max": float(np.max(shuffled_scores)),
+        "repeats": n_shuffle_repeats,
+    }
+    print(
+        f"    shuffled test macro-F1 mean={shuffle['mean']:.3f} "
+        f"std={shuffle['std']:.3f} max={shuffle['max']:.3f}"
+    )
+
+    print("\n=== 6/8 Training final model on train partition and saving artefacts")
+    final_model = make_model(selected)
+    X_train = train_df[FEATURE_NAMES].to_numpy(dtype=float)
+    y_train = train_df["pattern"].to_numpy()
+    final_model.fit(X_train, y_train)
+
+    if selected == "random_forest":
+        weights = final_model.feature_importances_
+        weight_type = "random-forest impurity importance"
+    else:
+        weights = np.abs(final_model.named_steps["logisticregression"].coef_).mean(axis=0)
+        weight_type = "mean absolute standardised coefficient"
+
+    pd.DataFrame({
+        "feature": FEATURE_NAMES,
+        "weight": weights,
+        "weight_type": weight_type,
+        "group": [FEATURE_INFO[f][0] for f in FEATURE_NAMES],
+        "why_useful": [FEATURE_INFO[f][1] for f in FEATURE_NAMES],
+    }).sort_values("weight", ascending=False).to_csv(out_dir / "feature_weights.csv", index=False)
+
+    config = {
+        "seed": SEED,
+        "window_samples": WINDOW,
+        "stride": STRIDE,
+        "step_seconds": STEP_SECONDS,
+        "selected_model": selected,
+        "candidates": CANDIDATES,
+        "selection_rule": f"higher test macro-F1; difference < {TIE_MARGIN} -> simpler logistic regression",
+        "class_order": CLASS_ORDER,
+        "feature_names": FEATURE_NAMES,
+        "trained_on": "train_partition_only",
+        "train_runs": train_runs,
+        "test_runs": test_runs,
+        "input_columns_used": FEATURE_NAMES,
+        "excluded_from_features": [
+            "pattern (label only)", "run_id", "window_id", "split", "replicate", "seed",
+            "start_timestamp_utc", "end_timestamp_utc", "source_observation_count",
+            "cpu_mean_cores", "cpu_mean_millicores", "memory_mean_bytes", "memory_mean_mib"
+        ],
+    }
+    joblib.dump({"model": final_model, "config": config}, out_dir / "workload_classifier.joblib")
+    (out_dir / "feature_config.json").write_text(json.dumps(config, indent=2))
+    (out_dir / "classification_report.txt").write_text(
+        f"Selected model: {selected}\nStratified run-level split ({len(train_runs)} train runs, {len(test_runs)} test runs).\n"
+        "Held-out test generalisation across 5 classes.\n\n" + report_txt
+    )
+
+    if HAVE_MPL:
+        fig, ax = plt.subplots(figsize=(6.5, 5.5))
+        im = ax.imshow(cm, cmap="Blues")
+        ax.set_xticks(range(len(CLASS_ORDER)))
+        ax.set_yticks(range(len(CLASS_ORDER)))
+        ax.set_xticklabels(CLASS_ORDER, rotation=35, ha="right")
+        ax.set_yticklabels(CLASS_ORDER)
+        ax.set_xlabel("Predicted")
+        ax.set_ylabel("True")
+        ax.set_title(f"Test partition confusion matrix ({selected})")
+        for i in range(cm.shape[0]):
+            for j in range(cm.shape[1]):
+                ax.text(j, i, int(cm[i, j]), ha="center", va="center",
+                        color="white" if cm[i, j] > cm.max() / 2 else "black")
+        fig.colorbar(im, ax=ax)
+        fig.tight_layout()
+        fig.savefig(out_dir / "confusion_matrix.png", dpi=150)
+        plt.close(fig)
+
+    metrics = {
+        "validation": {
+            "scheme": f"stratified run-level split ({len(train_runs)} train runs, {len(test_runs)} test runs)",
+            "train_windows": len(train_df),
+            "test_windows": len(test_df),
+            "zero_run_overlap": True,
+        },
+        "models": {k: strip_predictions(v) for k, v in results.items()},
+        "selection": {
+            "selected": selected,
+            "rule": f"higher test macro-F1; difference < {TIE_MARGIN} -> simpler logistic regression",
+        },
+        "selected_model_test_metrics": classification_report(
+            selected_result["y_true"], selected_result["y_pred"], labels=CLASS_ORDER,
+            zero_division=0, output_dict=True,
+        ),
+        "references": {
+            "dummy_stratified": strip_predictions(dummy),
+            "label_shuffle_control": shuffle,
+        },
+        "windows_per_class": total_df["pattern"].value_counts().reindex(CLASS_ORDER).to_dict(),
+        "train_windows_per_class": train_df["pattern"].value_counts().reindex(CLASS_ORDER).to_dict(),
+        "test_windows_per_class": test_df["pattern"].value_counts().reindex(CLASS_ORDER).to_dict(),
+        "limitations": [
+            "Test set contains exactly one run per workload class (5 test runs total, 48 feature windows).",
+            "The stable class has only two accepted runs in total (1 train run with 9 windows, 1 test run with 10 windows).",
+            "Generalisation is evaluated across Day 4-5 experimental runs on this cluster setup; production generalisation remains unverified.",
+            "CFS throttling evidence is unknown; throttling analysis is blocked.",
+        ],
+    }
+    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
+    input_sha = sha256(dataset_path)
+    (out_dir / "run_manifest.json").write_text(json.dumps({
+        "input_dataset": str(dataset_path),
+        "input_sha256": input_sha,
+        "python": platform.python_version(),
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+        "scikit_learn": sklearn.__version__,
+        "joblib": joblib.__version__,
+        "seed": SEED,
+    }, indent=2))
+
+    print("\n=== 7/8 Writing README")
+    write_split_readme(out_dir / "README.md", {
+        "selected": selected,
+        "results": results,
+        "dummy": dummy,
+        "shuffle": shuffle,
+        "n_windows": n_windows,
+        "dataset_path": str(dataset_path),
+        "train_runs": train_runs,
+        "test_runs": test_runs,
+    })
+
+    print("\n=== 8/8 Verifying outputs")
+    required = [
+        "workload_classifier.joblib", "workload_features.py",
+        "feature_class_means.csv", "feature_weights.csv", "feature_config.json",
+        "classification_report.txt", "confusion_matrix.csv", "metrics.json",
+        "run_manifest.json", "README.md",
+    ]
+    if HAVE_MPL:
+        required.append("confusion_matrix.png")
+    ok = True
+    for name in required:
+        p = out_dir / name
+        good = p.exists() and p.stat().st_size > 0
+        ok &= good
+        print(f"    {'OK' if good else 'BAD'} {name}")
+
+    bundle = joblib.load(out_dir / "workload_classifier.joblib")
+    reloaded_pred = bundle["model"].predict(X_train)
+    same = bool(np.array_equal(reloaded_pred, final_model.predict(X_train)))
+    no_leak = not any(col in bundle["config"]["feature_names"] for col in ["pattern", "run_id", "window_id", "split"])
+
+    print(f"    reloaded model reproduces predictions : {'OK' if same else 'BAD'}")
+    print(f"    metadata/labels absent from features  : {'OK' if no_leak else 'BAD'}")
+
+    ok &= same and no_leak
+    print("\n" + "=" * 64)
+    print(f"Selected model: {selected}")
+    print(
+        f"Test partition evaluation: accuracy {selected_result['accuracy']:.3f}, "
+        f"balanced accuracy {selected_result['balanced_accuracy']:.3f}, "
+        f"macro-F1 {selected_result['macro_f1']:.3f}"
+    )
+    print(
+        f"Label shuffle control: mean macro-F1 {shuffle['mean']:.3f}, "
+        f"max {shuffle['max']:.3f}"
+    )
+    print("Scope: Stratified run-level partition across 15 accepted runs.")
+    print(f"Outputs: {out_dir}")
+    print("RESULT:", "ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED")
+    return 0 if ok else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project-dir", default=str(Path.home() / "k8sight-locust"))
+    parser.add_argument(
+        "--dataset", "--dataset-path", dest="dataset_path", default=None,
+        help="Path to pre-windowed feature dataset (e.g. feature_windows.csv)",
+    )
+    parser.add_argument(
+        "--output-dir", default=None,
+        help="Directory to save model and evaluation artifacts",
+    )
     args = parser.parse_args()
+
+    if args.dataset_path:
+        dataset_path = Path(args.dataset_path).expanduser().resolve()
+        out_dir = (
+            Path(args.output_dir).expanduser().resolve()
+            if args.output_dir
+            else (dataset_path.parent / "classifier_output")
+        )
+        return train_from_feature_windows(dataset_path, out_dir)
+
     project = Path(args.project_dir).expanduser().resolve()
     input_csv = project / "combined_all_patterns.csv"
-    out_dir = project / "classifier_output"
+    out_dir = (
+        Path(args.output_dir).expanduser().resolve()
+        if args.output_dir
+        else (project / "classifier_output")
+    )
     if not project.is_dir():
         fail(f"Project directory not found: {project}")
     out_dir.mkdir(exist_ok=True)

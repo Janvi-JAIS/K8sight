@@ -1,0 +1,10 @@
+{
+  "input_dataset": "/home/janvee/k8sight-locust/dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/feature_windows.csv",
+  "input_sha256": "28e775e60df6c6b7183e9c2b9957d819b70637e0835967ea5910dad6932a5820",
+  "python": "3.14.4",
+  "pandas": "3.0.5",
+  "numpy": "2.5.2",
+  "scikit_learn": "1.9.1",
+  "joblib": "1.6.0",
+  "seed": 42
+}

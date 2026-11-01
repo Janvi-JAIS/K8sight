@@ -1,0 +1,11 @@
+{
+  "dataset_split_mapping": "/home/janvee/k8sight-locust/dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/split_mapping.json",
+  "dataset_split_sha256": "c6d8d03f6b7254ba6d0632277c416002340b2ca840ae8425171b6624456380f9",
+  "source_runs_count": 15,
+  "python": "3.14.4",
+  "pandas": "3.0.5",
+  "numpy": "2.5.2",
+  "statsmodels": "0.15.0",
+  "joblib": "1.6.0",
+  "seed": 42
+}

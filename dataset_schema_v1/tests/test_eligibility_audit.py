@@ -184,11 +184,11 @@ class EligibilityAuditTests(unittest.TestCase):
         by_id = {spec.run_id: spec for spec in RUN_SPECS}
         self.assertEqual(
             by_id["stable-low-r3-seed20261018-day5-01-retry01"].output_dirs,
-            ("dataset_schema_v1/validated_runs_day5/stable-low-r3-seed20261018-day5-01-retry01-schema-validated-01",),
+            ("dataset_schema_v1/validated_runs_day5/stable-low-r3-seed20261018-day5-01-retry01-context-validated-01",),
         )
         self.assertEqual(
             by_id["spike-low-r3-seed20261016-20261018-day5-10-retry01"].output_dirs,
-            ("dataset_schema_v1/validated_runs_day5/spike-low-r3-seed20261016-20261018-day5-10-retry01-schema-validated-01",),
+            ("dataset_schema_v1/validated_runs_day5/spike-low-r3-seed20261016-20261018-day5-10-retry01-context-validated-01",),
         )
 
     def test_all_four_known_request_count_mismatches_are_unresolved(self):

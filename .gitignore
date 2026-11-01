@@ -1,15 +1,66 @@
+# Environments, local secrets, credentials and keys
 .venv/
 __pycache__/
 *.pyc
-.env
 *.log
+.env
+.env.*
+.env*.local
+*.pem
+*.key
+*credential*
+*token*
+*secret*
+
+# UI dependencies and build outputs
+node_modules/
+dist/
+
+# Temporary, backup & scratch files
+*.bak
+*recovery-copy
+===*
+HTTP
+_archive_old_experiments_2026-10-03/file_list*.txt
 
 # Generated ML/model outputs
 classifier_output/
 classifier_corrected_run/
 forecast_output/
 right_sizing_output/
+right_sizing_output_v1/
+baseline_comparison_output_v1/
+baseline_comparison_output_v2/
 
 # Generated datasets / experiment dumps
 *.csv
 *.json
+
+# Whitelisted UI manifests
+!ui/frontend/package.json
+!ui/frontend/package-lock.json
+!ui/grafana-embed-patch.json
+!ui/frontend/.env.example
+
+# Whitelisted verified dataset schema artifacts
+!dataset_schema_v1/acceptance_records/*.json
+!dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/feature_windows.csv
+!dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/feature_windows.json
+!dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/split_mapping.json
+
+# Whitelisted model evaluation artifacts
+!classifier_output_v1/metrics.json
+!classifier_output_v1/confusion_matrix.csv
+!classifier_output_v1/feature_class_means.csv
+!classifier_output_v1/feature_weights.csv
+!classifier_output_v1/feature_config.json
+!classifier_output_v1/run_manifest.json
+
+!forecast_output_v1/metrics.json
+!forecast_output_v1/run_manifest.json
+!forecast_output_v1/walkforward_results.csv
+
+# Whitelisted baseline comparison artifacts
+!baseline_comparison_output_v3/baseline_comparison.csv
+!baseline_comparison_output_v3/baseline_comparison.json
+!baseline_comparison_output_v3/krr_offline_evaluation.json

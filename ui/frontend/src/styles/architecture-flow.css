@@ -1,0 +1,38 @@
+/* K8sight - architecture-flow.css */
+.arch-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.arch-flow-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.arch-flow-node {
+  width: 100%;
+  background: var(--bg-panel-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  text-align: center;
+}
+
+.arch-flow-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.arch-flow-note {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.arch-flow-arrow {
+  color: var(--text-muted);
+  padding: 4px 0;
+}

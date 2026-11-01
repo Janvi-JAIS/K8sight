@@ -1,0 +1,228 @@
+/* K8sight - Purple Aurora Theme System & Design Tokens */
+
+:root, :root[data-theme="dark"] {
+  /* Deep midnight navy background with purple undertones */
+  --bg-app: #0B0B18;
+  --bg-app-gradient: radial-gradient(ellipse 90% 50% at 50% -20%, rgba(109, 40, 217, 0.22) 0%, rgba(11, 11, 24, 0) 70%), #0B0B18;
+  --bg-sidebar: #0E0E22;
+  --bg-header: rgba(14, 14, 34, 0.85);
+
+  /* Glassmorphism translucent surfaces */
+  --bg-card: rgba(20, 20, 42, 0.75);
+  --bg-card-solid: #141428;
+  --bg-card-hover: rgba(27, 27, 56, 0.88);
+  --bg-subtle: rgba(27, 27, 56, 0.65);
+  --bg-input: #111124;
+
+  /* Luminous purple-blue borders */
+  --border-subtle: rgba(139, 92, 246, 0.12);
+  --border-card: rgba(139, 92, 246, 0.18);
+  --border-card-hover: rgba(139, 92, 246, 0.45);
+  --border-focus: #8B5CF6;
+
+  /* Typography */
+  --text-main: #F8FAFC;
+  --text-muted: #A5B4FC;
+  --text-dim: #7C8BA1;
+
+  /* Purple Aurora Primary Accents */
+  --primary: #8B5CF6;
+  --primary-hover: #7C3AED;
+  --primary-subtle: rgba(139, 92, 246, 0.14);
+  --primary-border: rgba(139, 92, 246, 0.32);
+  --primary-gradient: linear-gradient(135deg, #8B5CF6 0%, #3B82F6 100%);
+  --primary-gradient-hover: linear-gradient(135deg, #9F75FF 0%, #4F93FF 100%);
+
+  /* Supporting Electric Accents */
+  --accent-violet: #8B5CF6;
+  --accent-blue: #3B82F6;
+  --accent-cyan: #22D3EE;
+
+  /* Distinct Chart Telemetry Series */
+  --chart-cpu: #38BDF8;
+  --chart-mem: #C084FC;
+
+  /* Accessible Status Palette */
+  --success: #34D399;
+  --success-subtle: rgba(52, 211, 153, 0.14);
+  --success-border: rgba(52, 211, 153, 0.3);
+
+  --warning: #FBBF24;
+  --warning-subtle: rgba(251, 191, 36, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.3);
+
+  --danger: #F87171;
+  --danger-subtle: rgba(248, 113, 113, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.3);
+
+  /* Layered Aurora Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 1px rgba(139, 92, 246, 0.25);
+  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 25px rgba(109, 40, 217, 0.2);
+  --shadow-aura: 0 8px 24px -4px rgba(139, 92, 246, 0.28);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:root[data-theme="light"] {
+  /* Subtle lavender-blue page background */
+  --bg-app: #F5F3FF;
+  --bg-app-gradient: radial-gradient(ellipse 90% 50% at 50% -20%, rgba(139, 92, 246, 0.08) 0%, rgba(245, 243, 255, 0) 70%), #F5F3FF;
+  --bg-sidebar: #FFFFFF;
+  --bg-header: rgba(255, 255, 255, 0.88);
+
+  /* Clean white & pale lavender card surfaces */
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --bg-card-solid: #FFFFFF;
+  --bg-card-hover: #FAF8FF;
+  --bg-subtle: #EDE9FE;
+  --bg-input: #FFFFFF;
+
+  /* Subtle purple-tinted borders */
+  --border-subtle: #E4E0F7;
+  --border-card: #DDD8F3;
+  --border-card-hover: #8B5CF6;
+  --border-focus: #7C3AED;
+
+  /* High contrast dark text */
+  --text-main: #0F172A;
+  --text-muted: #5B527E;
+  --text-dim: #8B85A8;
+
+  /* Purple Aurora Light Accents */
+  --primary: #7C3AED;
+  --primary-hover: #6D28D9;
+  --primary-subtle: rgba(124, 58, 237, 0.08);
+  --primary-border: rgba(124, 58, 237, 0.24);
+  --primary-gradient: linear-gradient(135deg, #7C3AED 0%, #2563EB 100%);
+  --primary-gradient-hover: linear-gradient(135deg, #6D28D9 0%, #1D4ED8 100%);
+
+  /* Supporting Electric Accents */
+  --accent-violet: #7C3AED;
+  --accent-blue: #2563EB;
+  --accent-cyan: #0284C7;
+
+  /* Distinct Chart Telemetry Series */
+  --chart-cpu: #0284C7;
+  --chart-mem: #7C3AED;
+
+  /* Accessible Status Palette */
+  --success: #059669;
+  --success-subtle: rgba(5, 150, 105, 0.08);
+  --success-border: rgba(5, 150, 105, 0.22);
+
+  --warning: #D97706;
+  --warning-subtle: rgba(217, 119, 6, 0.08);
+  --warning-border: rgba(217, 119, 6, 0.22);
+
+  --danger: #DC2626;
+  --danger-subtle: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.22);
+
+  /* Layered Light Shadows */
+  --shadow-sm: 0 1px 3px rgba(124, 58, 237, 0.04);
+  --shadow-md: 0 4px 16px rgba(124, 58, 237, 0.08);
+  --shadow-lg: 0 10px 30px rgba(124, 58, 237, 0.12);
+  --shadow-aura: 0 8px 24px -4px rgba(124, 58, 237, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-app);
+  background-image: var(--bg-app-gradient);
+  background-attachment: fixed;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+a {
+  color: var(--primary);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+a:hover {
+  color: var(--primary-hover);
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+code, pre {
+  font-family: var(--font-mono);
+}
+
+/* Base utility classes */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.badge-primary {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+}
+
+.badge-success {
+  background: var(--success-subtle);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+
+.badge-warning {
+  background: var(--warning-subtle);
+  color: var(--warning);
+  border: 1px solid var(--warning-border);
+}
+
+.badge-danger {
+  background: var(--danger-subtle);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.badge-neutral {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  box-shadow: 0 0 0 0 currentColor;
+  animation: pulse-ring 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+  70% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}

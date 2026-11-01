@@ -1,0 +1,235 @@
+{
+  "target": "cpu_millicores",
+  "horizon_steps": 4,
+  "horizon_seconds": 60,
+  "min_train_points": 12,
+  "seasonal_period_steps": 8,
+  "selection_rule": "lowest MAE; within 5% -> simplest model (naive > drift > holt > seasonal_naive > arima > holt_winters)",
+  "validation": {
+    "scheme": "stratified run-level walk-forward evaluation (10 train runs, 5 held-out test runs)",
+    "train_runs_count": 10,
+    "test_runs_count": 5,
+    "train_run_ids": [
+      "increasing-low-r1-seed2026-20261014-day4-01",
+      "increasing-low-r2-seed20261020-20261018-day5-03",
+      "periodic-low-r1-seed20261014-day4-01",
+      "periodic-low-r2-seed20261015-20261018-day5-06",
+      "random_spike-low-r1-seed20261014-day4-01",
+      "random_spike-low-r2-seed20261015-20261018-day5-12",
+      "spike-low-r1-seed20261014-day4-01",
+      "spike-low-r2-seed20261015-20261018-day5-09",
+      "spike-low-r3-seed20261016-20261018-day5-10-retry01",
+      "stable-low-r3-seed20261018-day5-01-retry01"
+    ],
+    "test_run_ids": [
+      "increasing-low-r3-seed20261021-20261018-day5-04",
+      "periodic-low-r4-seed20261017-20261018-day5-08",
+      "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "spike-low-r4-seed20261017-20261018-day5-11",
+      "stable-low-r4-seed20261019-day5-02"
+    ],
+    "train_backtest_predictions": 952,
+    "test_backtest_predictions": 496,
+    "zero_run_overlap": 1,
+    "phase_isolation": "active phase only (pre_start baseline and cooldown excluded)"
+  },
+  "per_pattern": {
+    "stable": {
+      "selected": "naive",
+      "mae": 53.833157492387066,
+      "rmse": 64.5820919889937,
+      "naive_mae": 53.833157492387066,
+      "naive_rmse": 64.5820919889937,
+      "train_mae": 30.295368193447853,
+      "test_run_id": "stable-low-r4-seed20261019-day5-02",
+      "all_models": {
+        "arima": {
+          "mae": 56.493830872306525,
+          "rmse": 72.49876721502471
+        },
+        "drift": {
+          "mae": 102.21616878334937,
+          "rmse": 116.62076140055126
+        },
+        "holt": {
+          "mae": 81.17556545883647,
+          "rmse": 105.36224259082182
+        },
+        "naive": {
+          "mae": 53.833157492387066,
+          "rmse": 64.5820919889937
+        }
+      }
+    },
+    "increasing": {
+      "selected": "drift",
+      "mae": 70.09927172828854,
+      "rmse": 80.2171429962788,
+      "naive_mae": 116.14456778636149,
+      "naive_rmse": 132.61886803310475,
+      "train_mae": 76.14651992068265,
+      "test_run_id": "increasing-low-r3-seed20261021-20261018-day5-04",
+      "all_models": {
+        "arima": {
+          "mae": 107.3097937014165,
+          "rmse": 129.95296559206793
+        },
+        "drift": {
+          "mae": 70.09927172828854,
+          "rmse": 80.2171429962788
+        },
+        "holt": {
+          "mae": 70.0992931421183,
+          "rmse": 80.21716254990625
+        },
+        "naive": {
+          "mae": 116.14456778636149,
+          "rmse": 132.61886803310475
+        }
+      }
+    },
+    "periodic": {
+      "selected": "seasonal_naive",
+      "mae": 27.962553931646568,
+      "rmse": 42.85096438463172,
+      "naive_mae": 99.25450904909803,
+      "naive_rmse": 122.56356770370277,
+      "train_mae": 39.28118281031546,
+      "test_run_id": "periodic-low-r4-seed20261017-20261018-day5-08",
+      "all_models": {
+        "arima": {
+          "mae": 109.21213319644409,
+          "rmse": 128.47632024743373
+        },
+        "drift": {
+          "mae": 190.61217106089097,
+          "rmse": 213.55170210984568
+        },
+        "holt": {
+          "mae": 147.70492954581212,
+          "rmse": 172.00942049731086
+        },
+        "holt_winters": {
+          "mae": 41.785054941742,
+          "rmse": 55.91919885275758
+        },
+        "naive": {
+          "mae": 99.25450904909803,
+          "rmse": 122.56356770370277
+        },
+        "seasonal_naive": {
+          "mae": 27.962553931646568,
+          "rmse": 42.85096438463172
+        }
+      }
+    },
+    "spike": {
+      "selected": "naive",
+      "mae": 101.68267715881599,
+      "rmse": 117.58430666160201,
+      "naive_mae": 101.68267715881599,
+      "naive_rmse": 117.58430666160201,
+      "train_mae": 97.41700269647019,
+      "test_run_id": "spike-low-r4-seed20261017-20261018-day5-11",
+      "all_models": {
+        "arima": {
+          "mae": 113.58272288448688,
+          "rmse": 133.68415615702796
+        },
+        "drift": {
+          "mae": 224.18478548968457,
+          "rmse": 237.1957659062318
+        },
+        "holt": {
+          "mae": 109.88094713368262,
+          "rmse": 145.75084090386804
+        },
+        "naive": {
+          "mae": 101.68267715881599,
+          "rmse": 117.58430666160201
+        }
+      }
+    },
+    "random_spike": {
+      "selected": "naive",
+      "mae": 47.612880047468515,
+      "rmse": 58.70851844406045,
+      "naive_mae": 47.612880047468515,
+      "naive_rmse": 58.70851844406045,
+      "train_mae": 34.907807776551294,
+      "test_run_id": "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "all_models": {
+        "arima": {
+          "mae": 60.435899681596325,
+          "rmse": 72.03431888977826
+        },
+        "drift": {
+          "mae": 128.27331191356788,
+          "rmse": 139.55096984925063
+        },
+        "holt": {
+          "mae": 96.93326092876387,
+          "rmse": 116.36082935687962
+        },
+        "naive": {
+          "mae": 47.6128800474685,
+          "rmse": 58.70851844406045
+        }
+      }
+    }
+  },
+  "overall_test_metrics": {
+    "pooled_mae": 60.33682465628153,
+    "macro_mae": 60.23810807172134,
+    "pooled_rmse": 77.55323664763061,
+    "macro_rmse": 72.78860489511334,
+    "naive_pooled_mae": 83.83604647753415,
+    "naive_macro_mae": 83.70555830682622,
+    "naive_pooled_rmse": 104.07496181042178,
+    "naive_macro_rmse": 99.21147056629275
+  },
+  "per_horizon_step_mae_selected_model": {
+    "stable": {
+      "1": 48.253215836914194,
+      "2": 45.27562093728943,
+      "3": 66.80160963813464,
+      "4": 55.002183557209996
+    },
+    "increasing": {
+      "1": 60.1835832106032,
+      "2": 63.66806627456026,
+      "3": 77.23471493638527,
+      "4": 79.31072249160546
+    },
+    "periodic": {
+      "1": 38.47351647961784,
+      "2": 39.97890653559825,
+      "3": 19.768143234038877,
+      "4": 13.62964947733129
+    },
+    "spike": {
+      "1": 132.89416581948538,
+      "2": 63.975720071733235,
+      "3": 110.42421022954925,
+      "4": 99.43661251449612
+    },
+    "random_spike": {
+      "1": 31.230052375852598,
+      "2": 45.593468841304116,
+      "3": 59.187810521692974,
+      "4": 54.44018845102433
+    }
+  },
+  "phase_and_gap_handling": {
+    "phase_filtering": "Only observations with sample_phase == 'active' were included. Baseline (pre_start) and cooldown observations were strictly excluded.",
+    "cadence_validation": "Uniform 15s sampling verified across all runs.",
+    "run_isolation": "Walk-forward evaluation executed strictly within each run; windows never crossed run boundaries.",
+    "insufficient_runs_skipped": []
+  },
+  "limitations": [
+    "Forecast horizon is explicitly limited to 60s (4 steps at 15s cadence); longer horizons (15-20 min) are not evaluated due to ~10 minute run lengths.",
+    "Test partition holds out exactly 1 run per workload class (5 test runs total, 496 test step predictions).",
+    "Memory forecasting is not implemented; memory sizing continues to rely on empirical percentiles.",
+    "Evaluation reflects experimental runs on this cluster setup; production traffic generalisation remains unverified."
+  ]
+}

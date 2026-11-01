@@ -1,0 +1,90 @@
+{
+  "seed": 42,
+  "window_samples": 8,
+  "stride": 1,
+  "step_seconds": 15,
+  "selected_model": "logistic_regression",
+  "candidates": [
+    "logistic_regression",
+    "random_forest"
+  ],
+  "selection_rule": "higher test macro-F1; difference < 0.02 -> simpler logistic regression",
+  "class_order": [
+    "stable",
+    "increasing",
+    "periodic",
+    "spike",
+    "random_spike"
+  ],
+  "feature_names": [
+    "cpu_cv",
+    "cpu_rel_range",
+    "cpu_rel_slope",
+    "cpu_trend_r2",
+    "cpu_half_logratio",
+    "cpu_peak_to_mean",
+    "cpu_skew",
+    "cpu_lag1_autocorr",
+    "cpu_diff_std_rel",
+    "cpu_max_abs_diff_rel",
+    "cpu_zero_crossings",
+    "cpu_lowfreq_power_frac",
+    "cpu_hf_power_frac",
+    "mem_rel_range",
+    "mem_rel_slope",
+    "mem_cpu_corr"
+  ],
+  "trained_on": "train_partition_only",
+  "train_runs": [
+    "increasing-low-r1-seed2026-20261014-day4-01",
+    "increasing-low-r2-seed20261020-20261018-day5-03",
+    "periodic-low-r1-seed20261014-day4-01",
+    "periodic-low-r2-seed20261015-20261018-day5-06",
+    "random_spike-low-r1-seed20261014-day4-01",
+    "random_spike-low-r2-seed20261015-20261018-day5-12",
+    "spike-low-r1-seed20261014-day4-01",
+    "spike-low-r2-seed20261015-20261018-day5-09",
+    "spike-low-r3-seed20261016-20261018-day5-10-retry01",
+    "stable-low-r3-seed20261018-day5-01-retry01"
+  ],
+  "test_runs": [
+    "increasing-low-r3-seed20261021-20261018-day5-04",
+    "periodic-low-r4-seed20261017-20261018-day5-08",
+    "random_spike-low-r4-seed20261017-20261018-day5-14",
+    "spike-low-r4-seed20261017-20261018-day5-11",
+    "stable-low-r4-seed20261019-day5-02"
+  ],
+  "input_columns_used": [
+    "cpu_cv",
+    "cpu_rel_range",
+    "cpu_rel_slope",
+    "cpu_trend_r2",
+    "cpu_half_logratio",
+    "cpu_peak_to_mean",
+    "cpu_skew",
+    "cpu_lag1_autocorr",
+    "cpu_diff_std_rel",
+    "cpu_max_abs_diff_rel",
+    "cpu_zero_crossings",
+    "cpu_lowfreq_power_frac",
+    "cpu_hf_power_frac",
+    "mem_rel_range",
+    "mem_rel_slope",
+    "mem_cpu_corr"
+  ],
+  "excluded_from_features": [
+    "pattern (label only)",
+    "run_id",
+    "window_id",
+    "split",
+    "replicate",
+    "seed",
+    "start_timestamp_utc",
+    "end_timestamp_utc",
+    "source_observation_count",
+    "cpu_mean_cores",
+    "cpu_mean_millicores",
+    "memory_mean_bytes",
+    "memory_mean_mib"
+  ]
+}

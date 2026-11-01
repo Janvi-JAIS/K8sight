@@ -1,0 +1,15 @@
+Selected model: logistic_regression
+Stratified run-level split (10 train runs, 5 test runs).
+Held-out test generalisation across 5 classes.
+
+              precision    recall  f1-score   support
+
+      stable      0.750     0.300     0.429        10
+  increasing      0.818     1.000     0.900         9
+    periodic      0.818     0.900     0.857        10
+       spike      1.000     0.700     0.824        10
+random_spike      0.533     0.889     0.667         9
+
+    accuracy                          0.750        48
+   macro avg      0.784     0.758     0.735        48
+weighted avg      0.788     0.750     0.733        48

@@ -1,0 +1,151 @@
+{
+  "record_schema_version": "1.0.0",
+  "acceptance_record_id": "random_spike-low-r1-seed20261014-day4-01-accept-cpu-01",
+  "run_id": "random_spike-low-r1-seed20261014-day4-01",
+  "pattern": "random_spike",
+  "designated_output_path": "dataset_schema_v1/validated_runs_day4/random_spike-low-r1-seed20261014-day4-01-context-validated-01",
+  "source_artifacts": [
+    {
+      "role": "manifest",
+      "path": "dataset_schema_v1/validated_runs_day4/random_spike-low-r1-seed20261014-day4-01-context-validated-01/manifest.json",
+      "sha256": "2a00d130b11fa989174b2ccf2e2cad0a2604bcb4100289988ec1e20c09439475"
+    },
+    {
+      "role": "observations",
+      "path": "dataset_schema_v1/validated_runs_day4/random_spike-low-r1-seed20261014-day4-01-context-validated-01/observations.csv",
+      "sha256": "1f8347ce70057c80b6f0f291f714df618e3080375d3f6a655261901a28118dcc"
+    },
+    {
+      "role": "experiment_metadata",
+      "path": "run_records/random_spike-low-r1-seed20261014-day4-01/experiment_metadata.json",
+      "sha256": "82cf145476989e1134159da45a253c6e1af06bc5bb0e6f8d539476f65cb751b0"
+    },
+    {
+      "role": "collection_summary",
+      "path": "run_records/random_spike-low-r1-seed20261014-day4-01/prometheus_raw/collection_summary.json",
+      "sha256": "0ce6949ef7f7c483100ab8d5ba861d491850532a04a23f2ec0c7cb9c3488fed9"
+    }
+  ],
+  "validation": {
+    "result": "pass",
+    "schema_version": "1.0.0",
+    "audited_at_utc": "2026-10-19T22:30:00Z",
+    "validator_version": "dataset_schema_v1.validate_run-1.0.0"
+  },
+  "eligibility_audit": {
+    "result": "review_required",
+    "audited_at_utc": "2026-10-19T22:30:00Z",
+    "audit_version": "dataset_schema_v1.eligibility_audit-1.0.0",
+    "source_integrity": "verified"
+  },
+  "throttling_evidence": {
+    "observed_status": "unknown",
+    "calculation_reviewed": "not_applicable",
+    "aligned_counter_coverage": "not_applicable",
+    "reset_gap_checks": "not_applicable",
+    "interpretation_criteria_reviewed": "not_applicable"
+  },
+  "decision": {
+    "status": "accepted_for_cpu_memory_classification",
+    "authorized_scope": "cpu_memory_classification",
+    "decision_at_utc": "2026-10-19T22:45:00Z",
+    "approver": {
+      "kind": "human",
+      "identifier": "Janvee Jaiswal",
+      "role": "project_lead"
+    },
+    "policy_version": "k8sight-acceptance-policy-v1",
+    "rationale": "Validated schema v1 observations with verified source hashes, 41 samples on 15s cadence, matching request counts, and zero failures. Authorized for CPU/memory classification."
+  },
+  "evidence_reviewed": [
+    "manifest.json",
+    "observations.csv",
+    "experiment_metadata.json",
+    "collection_summary.json",
+    "locust_stats.csv",
+    "locust_stderr.log",
+    "locust.log"
+  ],
+  "caveats_accepted": [
+    "Launcher subprocess duration of 301-307s encompasses process startup and teardown; inner Locust shape load generation is ~300s.",
+    "CFS throttling raw counters uncollected in Prometheus; throttling status is unknown and run is blocked for throttling analysis."
+  ],
+  "outstanding_blockers": [],
+  "deferred_questions": [],
+  "target_identity": {
+    "namespace": {
+      "status": "observed",
+      "value": "default",
+      "reason": null
+    },
+    "pod": {
+      "status": "observed",
+      "value": "php-apache-85668bb794-z45cl",
+      "reason": null
+    },
+    "pod_uid": {
+      "status": "observed",
+      "value": "b0a1e8c1-37ea-4995-881b-c8eb50b5de1d",
+      "reason": null
+    },
+    "container": {
+      "status": "observed",
+      "value": "hpa-example",
+      "reason": null
+    },
+    "container_id": {
+      "status": "observed",
+      "value": "containerd://cb643dc8cd90083ed93af50b3919eb3f4b35903961f9ab89434828f2e32530a9",
+      "reason": null
+    },
+    "image": {
+      "status": "not_collected",
+      "value": null,
+      "reason": "Container image not recorded in observation schema"
+    },
+    "node": {
+      "status": "not_collected",
+      "value": null,
+      "reason": "Node name not recorded in observation schema"
+    }
+  },
+  "resource_configuration": {
+    "cpu_request": {
+      "status": "not_collected",
+      "value": null,
+      "reason": "CPU request not recorded in run metadata"
+    },
+    "cpu_limit": {
+      "status": "observed",
+      "value": "500m",
+      "reason": null
+    },
+    "memory_request": {
+      "status": "not_collected",
+      "value": null,
+      "reason": "Memory request not recorded in run metadata"
+    },
+    "memory_limit": {
+      "status": "not_collected",
+      "value": null,
+      "reason": "Memory limit not recorded in run metadata"
+    }
+  },
+  "feature_target_scope": {
+    "features": [
+      "cpu_usage_cores",
+      "memory_working_set_bytes"
+    ],
+    "targets": [
+      "pattern"
+    ],
+    "excluded_phases": [
+      "pre_start",
+      "cooldown",
+      "post_shutdown",
+      "unknown"
+    ],
+    "missing_value_policy": "Exclude required missing features; never impute."
+  },
+  "supersedes_record_id": null
+}

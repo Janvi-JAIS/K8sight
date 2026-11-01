@@ -1,0 +1,92 @@
+{
+  "dataset_version": "1.0.0",
+  "dataset_name": "k8sight_cpu_memory_v1",
+  "purpose": "cpu_memory_classification",
+  "created_at_utc": "2026-10-19T23:58:00Z",
+  "policy_version": "k8sight-acceptance-policy-v1",
+  "total_runs": 15,
+  "total_feature_windows": 142,
+  "split_policy": "stratified_run_level",
+  "train_runs": {
+    "count": 10,
+    "run_ids": [
+      "increasing-low-r1-seed2026-20261014-day4-01",
+      "increasing-low-r2-seed20261020-20261018-day5-03",
+      "periodic-low-r1-seed20261014-day4-01",
+      "periodic-low-r2-seed20261015-20261018-day5-06",
+      "random_spike-low-r1-seed20261014-day4-01",
+      "random_spike-low-r2-seed20261015-20261018-day5-12",
+      "spike-low-r1-seed20261014-day4-01",
+      "spike-low-r2-seed20261015-20261018-day5-09",
+      "spike-low-r3-seed20261016-20261018-day5-10-retry01",
+      "stable-low-r3-seed20261018-day5-01-retry01"
+    ],
+    "window_count": 94,
+    "class_distribution": {
+      "spike": 28,
+      "increasing": 20,
+      "periodic": 19,
+      "random_spike": 18,
+      "stable": 9
+    }
+  },
+  "test_runs": {
+    "count": 5,
+    "run_ids": [
+      "increasing-low-r3-seed20261021-20261018-day5-04",
+      "periodic-low-r4-seed20261017-20261018-day5-08",
+      "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "spike-low-r4-seed20261017-20261018-day5-11",
+      "stable-low-r4-seed20261019-day5-02"
+    ],
+    "window_count": 48,
+    "class_distribution": {
+      "periodic": 10,
+      "spike": 10,
+      "stable": 10,
+      "increasing": 9,
+      "random_spike": 9
+    }
+  },
+  "class_distribution_total": {
+    "spike": 38,
+    "increasing": 29,
+    "periodic": 29,
+    "random_spike": 27,
+    "stable": 19
+  },
+  "feature_columns": [
+    "cpu_cv",
+    "cpu_rel_range",
+    "cpu_rel_slope",
+    "cpu_trend_r2",
+    "cpu_half_logratio",
+    "cpu_peak_to_mean",
+    "cpu_skew",
+    "cpu_lag1_autocorr",
+    "cpu_diff_std_rel",
+    "cpu_max_abs_diff_rel",
+    "cpu_zero_crossings",
+    "cpu_lowfreq_power_frac",
+    "cpu_hf_power_frac",
+    "mem_rel_range",
+    "mem_rel_slope",
+    "mem_cpu_corr"
+  ],
+  "feature_units": {
+    "cpu_usage_cores": "cores",
+    "cpu_millicores": "millicores",
+    "memory_working_set_bytes": "bytes",
+    "memory_mib": "MiB"
+  },
+  "window_parameters": {
+    "window_size_samples": 8,
+    "cadence_seconds": 15.0,
+    "window_duration_seconds": 120.0,
+    "stride_samples": 1
+  },
+  "artifacts_sha256": {
+    "feature_windows.csv": "28e775e60df6c6b7183e9c2b9957d819b70637e0835967ea5910dad6932a5820",
+    "feature_windows.json": "8ee720587b1d79ecac8d8d864077529c8a8eab5d244d095116a5ad72849427b6"
+  }
+}

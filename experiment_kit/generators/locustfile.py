@@ -38,6 +38,10 @@ except ImportError:
     def task(f): return f
     def constant_pacing(p): return lambda self: p
 
+if HAVE_LOCUST:
+    from experiment_kit.generators.stats_sync import apply_stats_sync_patch
+    apply_stats_sync_patch()
+
 
 config = WorkloadConfig.from_env()
 

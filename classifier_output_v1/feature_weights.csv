@@ -1,0 +1,17 @@
+feature,weight,weight_type,group,why_useful
+mem_rel_range,0.8821866028870575,mean absolute standardised coefficient,Memory,(max-min)/mean memory.
+cpu_skew,0.6122601048990786,mean absolute standardised coefficient,CPU shape,Skewness of CPU values.
+mem_cpu_corr,0.6117104778691256,mean absolute standardised coefficient,Memory,Correlation of memory and CPU inside the window.
+cpu_diff_std_rel,0.4697166141956721,mean absolute standardised coefficient,CPU smoothness,Std of 15 s CPU changes relative to mean.
+cpu_rel_slope,0.4256259125273565,mean absolute standardised coefficient,CPU trend,Window slope scaled by window length and mean CPU.
+cpu_cv,0.42528524047819677,mean absolute standardised coefficient,CPU variability,Std/mean CPU.
+mem_rel_slope,0.4208950612801788,mean absolute standardised coefficient,Memory,Relative memory slope.
+cpu_lag1_autocorr,0.412827614495065,mean absolute standardised coefficient,CPU smoothness,Lag-1 autocorrelation.
+cpu_zero_crossings,0.3090081346936493,mean absolute standardised coefficient,CPU oscillation,Crossings of the window mean.
+cpu_half_logratio,0.30513239609773424,mean absolute standardised coefficient,CPU trend,Log ratio between second-half and first-half CPU means.
+cpu_max_abs_diff_rel,0.2942690140648952,mean absolute standardised coefficient,CPU burstiness,Largest 15 s CPU change relative to mean.
+cpu_lowfreq_power_frac,0.26031091667745676,mean absolute standardised coefficient,CPU spectrum,Low-frequency spectral power fraction.
+cpu_hf_power_frac,0.2603109166774561,mean absolute standardised coefficient,CPU spectrum,Higher-frequency spectral power fraction.
+cpu_peak_to_mean,0.25049212141227856,mean absolute standardised coefficient,CPU burstiness,Peak CPU relative to mean CPU.
+cpu_rel_range,0.24025440976462925,mean absolute standardised coefficient,CPU variability,(max-min)/mean CPU.
+cpu_trend_r2,0.2163151503704342,mean absolute standardised coefficient,CPU trend,R-squared of the linear trend.
