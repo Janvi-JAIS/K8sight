@@ -34,7 +34,8 @@
     },
     "memory_forecast_used": 0,
     "mem_request_mib": 25,
-    "mem_limit_mib": 25,
+    "mem_limit_mib": 40,
+    "max_observed_window_mean_mib": 40.0,
     "action": "Increase",
     "cpu_action": "Increase",
     "mem_action": "Reduce",
@@ -44,6 +45,8 @@
     "reduction_advisory_only": 0,
     "action_reason": "Resource increase required: Recommended CPU request exceeds baseline by +240.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +78.0% (>= +10.0%); Forecast max CPU (609.0m) exceeds baseline limit (500m)",
     "safety_warnings": [],
+    "cpu_gate_reasons": [],
+    "mem_gate_reasons": [],
     "baseline": {
       "cpu_request_mc": 200,
       "cpu_limit_mc": 500,
@@ -76,6 +79,7 @@
     },
     "forecast_used": 1,
     "cfs_telemetry": null,
+    "oom_telemetry": null,
     "thresholds": {
       "increase_threshold_pct": 10.0,
       "reduce_threshold_pct": -15.0,
@@ -95,7 +99,7 @@
       "cpu_request_change_pct": 240.0,
       "cpu_limit_change_pct": 78.0,
       "mem_request_change_pct": -60.9375,
-      "mem_limit_change_pct": -80.46875
+      "mem_limit_change_pct": -68.75
     },
     "test_run_id": "stable-low-r4-seed20261019-day5-02",
     "split": "test"
@@ -135,7 +139,8 @@
     },
     "memory_forecast_used": 0,
     "mem_request_mib": 25,
-    "mem_limit_mib": 30,
+    "mem_limit_mib": 40,
+    "max_observed_window_mean_mib": 40.0,
     "action": "Increase",
     "cpu_action": "Increase",
     "mem_action": "Reduce",
@@ -147,6 +152,10 @@
     "safety_warnings": [
       "Window-vote agreement (0.54) below 0.60 threshold; CPU reduction inhibited."
     ],
+    "cpu_gate_reasons": [
+      "window-vote agreement (0.54 < 0.60)"
+    ],
+    "mem_gate_reasons": [],
     "baseline": {
       "cpu_request_mc": 200,
       "cpu_limit_mc": 500,
@@ -178,6 +187,7 @@
     },
     "forecast_used": 1,
     "cfs_telemetry": null,
+    "oom_telemetry": null,
     "thresholds": {
       "increase_threshold_pct": 10.0,
       "reduce_threshold_pct": -15.0,
@@ -197,7 +207,7 @@
       "cpu_request_change_pct": 240.0,
       "cpu_limit_change_pct": 78.0,
       "mem_request_change_pct": -60.9375,
-      "mem_limit_change_pct": -76.5625
+      "mem_limit_change_pct": -68.75
     },
     "test_run_id": "increasing-low-r9-seed2026110215-day7-10",
     "split": "test"
@@ -237,7 +247,8 @@
     },
     "memory_forecast_used": 0,
     "mem_request_mib": 35,
-    "mem_limit_mib": 40,
+    "mem_limit_mib": 45,
+    "max_observed_window_mean_mib": 40.0,
     "action": "Increase",
     "cpu_action": "Increase",
     "mem_action": "Reduce",
@@ -249,6 +260,11 @@
     "safety_warnings": [
       "Window-vote agreement (0.54) below 0.60 threshold; CPU reduction inhibited."
     ],
+    "cpu_gate_reasons": [
+      "active limit exceedance detected (throttling proxy)",
+      "window-vote agreement (0.54 < 0.60)"
+    ],
+    "mem_gate_reasons": [],
     "baseline": {
       "cpu_request_mc": 200,
       "cpu_limit_mc": 500,
@@ -280,6 +296,7 @@
     },
     "forecast_used": 1,
     "cfs_telemetry": null,
+    "oom_telemetry": null,
     "thresholds": {
       "increase_threshold_pct": 10.0,
       "reduce_threshold_pct": -15.0,
@@ -299,7 +316,7 @@
       "cpu_request_change_pct": 190.0,
       "cpu_limit_change_pct": 52.0,
       "mem_request_change_pct": -45.3125,
-      "mem_limit_change_pct": -68.75
+      "mem_limit_change_pct": -64.84375
     },
     "test_run_id": "periodic-low-r8-seed2026110219-day7-14",
     "split": "test"
@@ -339,7 +356,8 @@
     },
     "memory_forecast_used": 0,
     "mem_request_mib": 45,
-    "mem_limit_mib": 50,
+    "mem_limit_mib": 60,
+    "max_observed_window_mean_mib": 40.0,
     "action": "Increase",
     "cpu_action": "Increase",
     "mem_action": "Reduce",
@@ -351,6 +369,10 @@
     "safety_warnings": [
       "Workload classified as burst-prone 'spike'; CPU reduction inhibited to prevent throttle risk."
     ],
+    "cpu_gate_reasons": [
+      "workload pattern 'spike' is burst-prone"
+    ],
+    "mem_gate_reasons": [],
     "baseline": {
       "cpu_request_mc": 200,
       "cpu_limit_mc": 500,
@@ -382,6 +404,7 @@
     },
     "forecast_used": 1,
     "cfs_telemetry": null,
+    "oom_telemetry": null,
     "thresholds": {
       "increase_threshold_pct": 10.0,
       "reduce_threshold_pct": -15.0,
@@ -401,7 +424,7 @@
       "cpu_request_change_pct": 185.0,
       "cpu_limit_change_pct": 50.0,
       "mem_request_change_pct": -29.6875,
-      "mem_limit_change_pct": -60.9375
+      "mem_limit_change_pct": -53.125
     },
     "test_run_id": "spike-low-r8-seed2026110223-day7-18",
     "split": "test"
@@ -441,7 +464,8 @@
     },
     "memory_forecast_used": 0,
     "mem_request_mib": 40,
-    "mem_limit_mib": 45,
+    "mem_limit_mib": 50,
+    "max_observed_window_mean_mib": 40.0,
     "action": "Increase",
     "cpu_action": "Increase",
     "mem_action": "Reduce",
@@ -453,6 +477,10 @@
     "safety_warnings": [
       "Workload classified as burst-prone 'random_spike'; CPU reduction inhibited to prevent throttle risk."
     ],
+    "cpu_gate_reasons": [
+      "workload pattern 'random_spike' is burst-prone"
+    ],
+    "mem_gate_reasons": [],
     "baseline": {
       "cpu_request_mc": 200,
       "cpu_limit_mc": 500,
@@ -484,6 +512,7 @@
     },
     "forecast_used": 1,
     "cfs_telemetry": null,
+    "oom_telemetry": null,
     "thresholds": {
       "increase_threshold_pct": 10.0,
       "reduce_threshold_pct": -15.0,
@@ -503,7 +532,7 @@
       "cpu_request_change_pct": 185.0,
       "cpu_limit_change_pct": 50.0,
       "mem_request_change_pct": -37.5,
-      "mem_limit_change_pct": -64.84375
+      "mem_limit_change_pct": -60.9375
     },
     "test_run_id": "random_spike-low-r8-seed2026110227-day7-22",
     "split": "test"

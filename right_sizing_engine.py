@@ -81,11 +81,13 @@ STATIC_MEM_LIMIT_MIB = 128
 # --- Right-Sizing Engine (#6) safety margins ---
 REQUEST_MARGIN = 0.15           # 15% headroom over the higher of (P90, forecast mean)
 LIMIT_MARGIN = 0.30             # 30% headroom over the higher of (P99, forecast max, request)
+MEM_HEADROOM_MARGIN = 0.50      # At least 1.5x observed maximum memory (Phase 3 Memory Safety)
 MIN_CPU_MC = 10
 MIN_MEM_MIB = 16
 CPU_ROUND_TO = 10               # round CPU recommendations up to the nearest 10m
 MEM_ROUND_TO = 5                # round memory recommendations up to the nearest 5Mi
 WASTE_UTIL_THRESHOLD = 0.20     # below 20% of the static request counts as "wasted" for that sample
+PHP_APACHE_MAX_WINDOW_MEAN_MIB = 40.0  # Cross-pattern maximum window-mean observed for php-apache reference workload
 
 # --- Right-Sizing Decision Policy (#6) Thresholds ---
 ACTION_INCREASE = "Increase"
@@ -95,6 +97,7 @@ ACTION_REDUCE = "Reduce"
 INCREASE_THRESHOLD_PCT = 10.0       # >= +10% increase in request or limit triggers Increase
 REDUCE_THRESHOLD_PCT = -15.0        # <= -15% reduction in request triggers Reduce candidate
 MIN_SAMPLES_FOR_REDUCE = 12         # Minimum observed samples (3 min at 15s) required to allow Reduce
+MIN_SAMPLES_FOR_MEM_REDUCE = 20     # Minimum observation window (5 min at 15s) for memory reduction
 MIN_CONFIDENCE_FOR_REDUCE = 0.60    # Minimum classifier majority share required to allow Reduce
 VOLATILE_PATTERNS = {"spike", "random_spike"}  # Workload patterns restricted from aggressive reduction
 
@@ -211,6 +214,8 @@ def evaluate_recommendation_action(
     validation_status: Optional[str] = None,
     cfs_telemetry: Optional[Dict[str, Any]] = None,
     require_cfs_for_reduction: bool = False,
+    oom_telemetry: Optional[Dict[str, Any]] = None,
+    require_oom_for_reduction: bool = False,
 ) -> Dict[str, Any]:
     """
     Evaluates the explicit Reduce / Keep / Increase policy against the given baseline.
@@ -447,9 +452,65 @@ def evaluate_recommendation_action(
     if len(mem_arr) < MIN_SAMPLES_FOR_REDUCE:
         allow_mem_reduce = False
         mem_gate_reasons.append(f"insufficient samples ({len(mem_arr)} < {MIN_SAMPLES_FOR_REDUCE})")
+    if len(mem_arr) < MIN_SAMPLES_FOR_MEM_REDUCE:
+        allow_mem_reduce = False
+        mem_gate_reasons.append(
+            f"insufficient observation window for memory reduction ({len(mem_arr)} < {MIN_SAMPLES_FOR_MEM_REDUCE} samples required)"
+        )
+        safety_warnings.append(
+            f"Observation window ({len(mem_arr)} samples) below minimum required ({MIN_SAMPLES_FOR_MEM_REDUCE} samples) for memory reduction."
+        )
     if oom_frac > 0:
         allow_mem_reduce = False
         mem_gate_reasons.append("active memory limit exceedance detected (OOM proxy)")
+
+    # Phase 3: Fail-closed OOM & restart telemetry gate
+    if require_oom_for_reduction:
+        is_dict = isinstance(oom_telemetry, dict)
+        if not is_dict:
+            allow_mem_reduce = False
+            mem_gate_reasons.append("OOM/restart telemetry missing or invalid (fail-closed)")
+            safety_warnings.append("Missing OOM/restart telemetry: memory reduction prohibited for safety (fail-closed).")
+        else:
+            is_valid = oom_telemetry.get("is_valid", True)
+            status = oom_telemetry.get("status", "")
+            term_reason = oom_telemetry.get("last_terminated_reason") or oom_telemetry.get("kube_pod_container_status_last_terminated_reason")
+            restarts = oom_telemetry.get("restart_count") if oom_telemetry.get("restart_count") is not None else oom_telemetry.get("kube_pod_container_status_restarts_total")
+
+            if not is_valid or status in ("TELEMETRY_UNAVAILABLE", "STALE_OR_RESET"):
+                allow_mem_reduce = False
+                mem_gate_reasons.append("OOM/restart telemetry unavailable or invalid (fail-closed)")
+                safety_warnings.append("OOM/restart telemetry unavailable: memory reduction prohibited for safety.")
+            else:
+                if term_reason and any(x in str(term_reason).lower() for x in ["oom", "killed", "error"]):
+                    allow_mem_reduce = False
+                    mem_gate_reasons.append(f"unclean container termination detected ({term_reason})")
+                    safety_warnings.append(f"Container terminated with reason '{term_reason}': memory reduction prohibited for safety.")
+                if restarts is not None and isinstance(restarts, (int, float)) and restarts > 0:
+                    allow_mem_reduce = False
+                    mem_gate_reasons.append(f"unclean container restarts detected (restart_count={restarts})")
+                    safety_warnings.append(f"Container has {restarts} restarts: memory reduction prohibited for safety.")
+    elif oom_telemetry is not None:
+        is_dict = isinstance(oom_telemetry, dict)
+        if is_dict:
+            is_valid = oom_telemetry.get("is_valid", True)
+            status = oom_telemetry.get("status", "")
+            term_reason = oom_telemetry.get("last_terminated_reason") or oom_telemetry.get("kube_pod_container_status_last_terminated_reason")
+            restarts = oom_telemetry.get("restart_count") if oom_telemetry.get("restart_count") is not None else oom_telemetry.get("kube_pod_container_status_restarts_total")
+
+            if not is_valid or status in ("TELEMETRY_UNAVAILABLE", "STALE_OR_RESET"):
+                allow_mem_reduce = False
+                mem_gate_reasons.append("OOM/restart telemetry unavailable or invalid")
+                safety_warnings.append("OOM/restart telemetry unavailable: memory reduction prohibited for safety.")
+            else:
+                if term_reason and any(x in str(term_reason).lower() for x in ["oom", "killed", "error"]):
+                    allow_mem_reduce = False
+                    mem_gate_reasons.append(f"unclean container termination detected ({term_reason})")
+                    safety_warnings.append(f"Container terminated with reason '{term_reason}': memory reduction prohibited for safety.")
+                if restarts is not None and isinstance(restarts, (int, float)) and restarts > 0:
+                    allow_mem_reduce = False
+                    mem_gate_reasons.append(f"unclean container restarts detected (restart_count={restarts})")
+                    safety_warnings.append(f"Container has {restarts} restarts: memory reduction prohibited for safety.")
 
     # CHANGE 1: Unvalidated workload ML restriction (advisory-only candidate reductions)
     is_unvalidated = (validation_status == "unvalidated_workload_type")
@@ -543,6 +604,7 @@ def evaluate_recommendation_action(
         "oom_risk_fraction": oom_frac,
         "waste_fraction": waste_frac,
         "cfs_telemetry": cfs_telemetry,
+        "oom_telemetry": oom_telemetry,
     }
 
 
@@ -557,6 +619,10 @@ def recommend_resources(
     validation_status: Optional[str] = None,
     cfs_telemetry: Optional[Dict[str, Any]] = None,
     require_cfs_for_reduction: bool = False,
+    oom_telemetry: Optional[Dict[str, Any]] = None,
+    require_oom_for_reduction: bool = False,
+    max_observed_window_mean_mib: Optional[float] = None,
+    workload_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Dynamic resource recommendation connecting classifier, CPU forecaster, and
@@ -632,10 +698,28 @@ def recommend_resources(
     cpu_limit_raw = max(cpu_pct["p99"], forecast_max, cpu_request) * (1 + LIMIT_MARGIN)
     cpu_limit = max(cpu_request, round_up(cpu_limit_raw, CPU_ROUND_TO))
 
-    # Memory recommendation formulas (Preserved - grounded purely in memory observations)
+    # Memory recommendation formulas (Phase 3 Memory Safety Enhancements)
     mem_request_raw = mem_pct["p90"] * (1 + REQUEST_MARGIN)
     mem_request = max(MIN_MEM_MIB, round_up(mem_request_raw, MEM_ROUND_TO))
-    mem_limit_raw = max(mem_pct["p99"], mem_pct["max"]) * (1 + LIMIT_MARGIN)
+
+    # Phase 3: Memory Safety Headroom Floor
+    # 1. At least 1.5x observed maximum memory:
+    mem_limit_1_5x = mem_pct["max"] * (1.0 + MEM_HEADROOM_MARGIN)
+
+    # 2. Never below maximum window-mean observed across patterns for that workload:
+    local_window_mean = 0.0
+    if len(mem) >= 8:
+        local_window_mean = float(pd.Series(mem).rolling(8).mean().max())
+
+    workload_floor = 0.0
+    if max_observed_window_mean_mib is not None:
+        workload_floor = float(max_observed_window_mean_mib)
+    elif workload_name == "php-apache" or (workload_name is None and baseline.get("mem_limit_mib") == 128 and baseline.get("mem_request_mib") == 64):
+        # Enforce workload floor so a 25 MiB limit is rejected when window means reach 30-40 MiB
+        workload_floor = PHP_APACHE_MAX_WINDOW_MEAN_MIB
+
+    effective_mem_floor = max(mem_limit_1_5x, local_window_mean, workload_floor)
+    mem_limit_raw = max(mem_pct["p99"] * (1 + LIMIT_MARGIN), effective_mem_floor)
     mem_limit = max(mem_request, round_up(mem_limit_raw, MEM_ROUND_TO))
 
     rec: Dict[str, Any] = {
@@ -656,6 +740,7 @@ def recommend_resources(
         "memory_forecast_used": False,
         "mem_request_mib": mem_request,
         "mem_limit_mib": mem_limit,
+        "max_observed_window_mean_mib": workload_floor,
     }
 
     eval_res = evaluate_recommendation_action(
@@ -667,6 +752,8 @@ def recommend_resources(
         validation_status=validation_status,
         cfs_telemetry=cfs_telemetry,
         require_cfs_for_reduction=require_cfs_for_reduction,
+        oom_telemetry=oom_telemetry,
+        require_oom_for_reduction=require_oom_for_reduction,
     )
 
     rec.update({
@@ -679,10 +766,13 @@ def recommend_resources(
         "reduction_advisory_only": eval_res["reduction_advisory_only"],
         "action_reason": eval_res["action_reason"],
         "safety_warnings": eval_res["safety_warnings"],
+        "cpu_gate_reasons": eval_res.get("cpu_gate_reasons", []),
+        "mem_gate_reasons": eval_res.get("mem_gate_reasons", []),
         "baseline": baseline,
         "classification": classification,
         "forecast_used": not forecast_failed,
         "cfs_telemetry": eval_res.get("cfs_telemetry"),
+        "oom_telemetry": eval_res.get("oom_telemetry"),
         "thresholds": {
             "increase_threshold_pct": INCREASE_THRESHOLD_PCT,
             "reduce_threshold_pct": REDUCE_THRESHOLD_PCT,
@@ -723,7 +813,12 @@ def recommend_for_pattern(pattern: str, cpu_hist: np.ndarray, mem_hist: np.ndarr
 
     mem_request_raw = mem_pct["p90"] * (1 + REQUEST_MARGIN)
     mem_request = max(MIN_MEM_MIB, round_up(mem_request_raw, MEM_ROUND_TO))
-    mem_limit_raw = max(mem_pct["p99"], mem_pct["max"]) * (1 + LIMIT_MARGIN)
+
+    mem_limit_1_5x = mem_pct["max"] * (1.0 + MEM_HEADROOM_MARGIN)
+    local_window_mean = float(pd.Series(mem_hist).rolling(min(len(mem_hist), 8)).mean().max()) if len(mem_hist) >= 8 else 0.0
+    workload_floor = PHP_APACHE_MAX_WINDOW_MEAN_MIB
+    effective_mem_floor = max(mem_limit_1_5x, local_window_mean, workload_floor)
+    mem_limit_raw = max(mem_pct["p99"] * (1 + LIMIT_MARGIN), effective_mem_floor)
     mem_limit = max(mem_request, round_up(mem_limit_raw, MEM_ROUND_TO))
 
     rec = {

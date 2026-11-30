@@ -43,11 +43,11 @@ Memory limit   = max(Memory_request, round_up_to_5Mi(max(P99_mem_hist, max_mem_h
 
 | Pattern | Test Run ID | Static CPU | Rec CPU | Throttle% | CPU Action | Static Mem | Rec Mem | Mem Action | Overall Action | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|
-| stable | `stable-low-r4-seed20261019-day5-02` | 200m/500m | 680m/890m | 0.0% | Increase | 64Mi/128Mi | 25Mi/25Mi | Reduce | **Increase** | static under-provisioned (increase required) |
-| increasing | `increasing-low-r9-seed2026110215-day7-10` | 200m/500m | 680m/890m | 0.0% | Increase | 64Mi/128Mi | 25Mi/30Mi | Reduce | **Increase** | static under-provisioned (increase required) |
-| periodic | `periodic-low-r8-seed2026110219-day7-14` | 200m/500m | 580m/760m | 10.0% | Increase | 64Mi/128Mi | 35Mi/40Mi | Reduce | **Increase** | static under-provisioned (increase required) |
-| spike | `spike-low-r8-seed2026110223-day7-18` | 200m/500m | 570m/750m | 0.0% | Increase | 64Mi/128Mi | 45Mi/50Mi | Reduce | **Increase** | static under-provisioned (increase required) |
-| random_spike | `random_spike-low-r8-seed2026110227-day7-22` | 200m/500m | 570m/750m | 0.0% | Increase | 64Mi/128Mi | 40Mi/45Mi | Reduce | **Increase** | static under-provisioned (increase required) |
+| stable | `stable-low-r4-seed20261019-day5-02` | 200m/500m | 680m/890m | 0.0% | Increase | 64Mi/128Mi | 25Mi/40Mi | Reduce | **Increase** | static under-provisioned (increase required) |
+| increasing | `increasing-low-r9-seed2026110215-day7-10` | 200m/500m | 680m/890m | 0.0% | Increase | 64Mi/128Mi | 25Mi/40Mi | Reduce | **Increase** | static under-provisioned (increase required) |
+| periodic | `periodic-low-r8-seed2026110219-day7-14` | 200m/500m | 580m/760m | 10.0% | Increase | 64Mi/128Mi | 35Mi/45Mi | Reduce | **Increase** | static under-provisioned (increase required) |
+| spike | `spike-low-r8-seed2026110223-day7-18` | 200m/500m | 570m/750m | 0.0% | Increase | 64Mi/128Mi | 45Mi/60Mi | Reduce | **Increase** | static under-provisioned (increase required) |
+| random_spike | `random_spike-low-r8-seed2026110227-day7-22` | 200m/500m | 570m/750m | 0.0% | Increase | 64Mi/128Mi | 40Mi/50Mi | Reduce | **Increase** | static under-provisioned (increase required) |
 
 ## Action Explanations (Test Partition)
 - **stable**: Resource increase required: Recommended CPU request exceeds baseline by +240.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +78.0% (>= +10.0%); Forecast max CPU (609.0m) exceeds baseline limit (500m)

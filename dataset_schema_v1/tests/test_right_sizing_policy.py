@@ -215,8 +215,8 @@ def test_memory_independent_of_cpu_forecast(classifier_bundle, forecaster_bundle
     assert res["memory_forecast_used"] is False
     # P90 of 40 is 40.0; request = 40 * 1.15 = 46 -> rounded up to nearest 5Mi = 50Mi
     assert res["mem_request_mib"] == 50
-    # Max is 40.0; limit = 40 * 1.30 = 52 -> rounded up to nearest 5Mi = 55Mi
-    assert res["mem_limit_mib"] == 55
+    # Max is 40.0; with Phase 3 1.5x headroom floor: 40 * 1.50 = 60 -> rounded up to nearest 5Mi = 60Mi
+    assert res["mem_limit_mib"] == 60
 
 
 def test_resource_floors_and_rounding(classifier_bundle, forecaster_bundle):

@@ -1,6 +1,6 @@
 workload_pattern,test_runs_count,static_cpu_request_mc,static_cpu_limit_mc,static_mem_request_mib,static_mem_limit_mib,k8sight_mean_cpu_request_mc,k8sight_mean_cpu_limit_mc,k8sight_mean_mem_request_mib,k8sight_mean_mem_limit_mib,k8sight_mean_cpu_diff_pct,k8sight_mean_mem_diff_pct,krr_configured_mean_cpu_request_mc,krr_configured_mean_mem_request_mib,krr_configured_mean_cpu_diff_pct,krr_configured_mean_mem_diff_pct,krr_empirical_mean_cpu_request_mc,krr_empirical_mean_mem_request_mib,krr_empirical_mean_cpu_diff_pct,krr_empirical_mean_mem_diff_pct,vpa_historical_cpu_request_mc,vpa_historical_mem_request_mib,vpa_historical_cpu_diff_pct,vpa_historical_mem_diff_pct
-increasing,2,200.0,500.0,64.0,128.0,670.0,875.0,25.0,30.0,235.0,-60.9,498.0,100.0,149.0,56.2,498.0,23.0,149.0,-64.1,25.0,250.0,-87.5,290.6
-periodic,2,200.0,500.0,64.0,128.0,580.0,760.0,37.5,42.5,190.0,-41.4,500.5,100.0,150.2,56.2,500.5,36.5,150.2,-43.0,25.0,250.0,-87.5,290.6
-random_spike,2,200.0,500.0,64.0,128.0,570.0,750.0,37.5,42.5,185.0,-41.4,493.5,100.0,146.8,56.2,493.5,35.0,146.8,-45.3,25.0,250.0,-87.5,290.6
-spike,2,200.0,500.0,64.0,128.0,565.0,740.0,47.5,52.5,182.5,-25.8,499.5,100.0,149.8,56.2,499.5,45.0,149.8,-29.7,25.0,250.0,-87.5,290.6
-stable,2,200.0,500.0,64.0,128.0,580.0,760.0,25.0,27.5,190.0,-60.9,463.0,100.0,131.5,56.2,463.0,22.5,131.5,-64.8,25.0,250.0,-87.5,290.6
+increasing,2,200.0,500.0,64.0,128.0,670.0,875.0,25.0,40.0,235.0,-60.9,498.0,100.0,149.0,56.2,498.0,23.0,149.0,-64.1,25.0,250.0,-87.5,290.6
+periodic,2,200.0,500.0,64.0,128.0,580.0,760.0,37.5,50.0,190.0,-41.4,500.5,100.0,150.2,56.2,500.5,36.5,150.2,-43.0,25.0,250.0,-87.5,290.6
+random_spike,2,200.0,500.0,64.0,128.0,570.0,750.0,37.5,47.5,185.0,-41.4,493.5,100.0,146.8,56.2,493.5,35.0,146.8,-45.3,25.0,250.0,-87.5,290.6
+spike,2,200.0,500.0,64.0,128.0,565.0,740.0,47.5,62.5,182.5,-25.8,499.5,100.0,149.8,56.2,499.5,45.0,149.8,-29.7,25.0,250.0,-87.5,290.6
+stable,2,200.0,500.0,64.0,128.0,580.0,760.0,25.0,40.0,190.0,-60.9,463.0,100.0,131.5,56.2,463.0,22.5,131.5,-64.8,25.0,250.0,-87.5,290.6

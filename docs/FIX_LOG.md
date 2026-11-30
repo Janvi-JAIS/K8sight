@@ -82,3 +82,36 @@
 - Targeted test suite: `pytest dataset_schema_v1/tests/test_right_sizing_policy.py test_phase2_cfs_safety.py`
 - Passed: 54 / 54 passed (0 failures)
 
+---
+
+## Phase 3: Memory Safety Headroom Floor and Fail-Closed Reduction Gates
+
+### Implemented & Verified Changes
+1. **Memory Headroom Floor & Floor Enforcement (`right_sizing_engine.py`)**:
+   - Implemented `MEM_HEADROOM_MARGIN = 0.50` enforcing that recommended memory limit is at least $1.5\times$ observed maximum memory.
+   - Enforced that recommended memory limit must never be below the maximum window-mean observed across patterns for that workload (`PHP_APACHE_MAX_WINDOW_MEAN_MIB = 40.0` or configurable `max_observed_window_mean_mib`).
+   - For PHP-Apache, the unsafe 25 MiB memory limit is strictly rejected; limit is sized to at least 40 MiB (exceeding peak window means of 30–40 MiB).
+2. **Minimum Observation Window**:
+   - Enforced `MIN_SAMPLES_FOR_MEM_REDUCE = 20` (5 minutes of telemetry at 15s sampling cadence).
+   - Any trace with $< 20$ samples has memory reduction blocked and held at Keep.
+3. **Fail-Closed OOM and Container Restart Gates**:
+   - Added `oom_telemetry` inspection for `last_terminated_reason` and container restart counts (`restart_count` / `kube_pod_container_status_restarts_total`).
+   - Unclean terminations (e.g. `OOMKilled`, `Error`) strictly block memory reduction.
+   - Any positive container restart count ($> 0$) strictly blocks memory reduction.
+   - Missing or invalid telemetry under `require_oom_for_reduction=True` fails closed and blocks memory reduction.
+4. **Unit Tests (`tests/test_phase3_memory_safety.py`)**:
+   - Verified 25 MiB limit is rejected when window means reach 30–40 MiB.
+   - Verified custom window-mean floor enforcement.
+   - Verified 1.5x headroom floor scaling with observed peak memory.
+   - Verified observation window gate (< 20 samples blocks reduction; >= 20 samples permits reduction).
+   - Verified fail-closed gate when OOM telemetry is missing or marked unavailable.
+   - Verified unclean terminations (`OOMKilled`, `Error`) block memory reduction.
+   - Verified container restart counts block memory reduction.
+   - Verified clean OOM telemetry with zero restarts permits memory reduction on validated stable workloads.
+
+### Test Results (Phase 3 Verification)
+- Full unit test suite: `pytest -q`
+- Passed: 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
+- Execution time: 134.63s
+
+

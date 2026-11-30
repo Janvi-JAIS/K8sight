@@ -15,11 +15,11 @@ All values normalized to **CPU millicores (m)** and **Memory MiB**.
 | Tool | Workload Pattern | Evaluation Mode | CPU Req (m) | CPU Lim (m) | Mem Req (Mi) | Mem Lim (Mi) | Unclamped Mem (Mi) | Δ CPU Req | Δ Mem Req |
 |:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|
 | Static Baseline | deployed_config | deployed_configuration | 200 | 500 | 64 | 128 | 64 | +0.0% | +0.0% |
-| K8sight | stable | forecast_informed_active | 680 | 890 | 25 | 25 | 25 | +240.0% | -60.9% |
-| K8sight | increasing | forecast_informed_active | 680 | 890 | 25 | 30 | 25 | +240.0% | -60.9% |
-| K8sight | periodic | forecast_informed_active | 580 | 760 | 35 | 40 | 35 | +190.0% | -45.3% |
-| K8sight | spike | forecast_informed_active | 570 | 750 | 45 | 50 | 45 | +185.0% | -29.7% |
-| K8sight | random_spike | forecast_informed_active | 570 | 750 | 40 | 45 | 40 | +185.0% | -37.5% |
+| K8sight | stable | forecast_informed_active | 680 | 890 | 25 | 40 | 25 | +240.0% | -60.9% |
+| K8sight | increasing | forecast_informed_active | 680 | 890 | 25 | 40 | 25 | +240.0% | -60.9% |
+| K8sight | periodic | forecast_informed_active | 580 | 760 | 35 | 45 | 35 | +190.0% | -45.3% |
+| K8sight | spike | forecast_informed_active | 570 | 750 | 45 | 60 | 45 | +185.0% | -29.7% |
+| K8sight | random_spike | forecast_informed_active | 570 | 750 | 40 | 50 | 40 | +185.0% | -37.5% |
 | Robusta KRR (Configured Strategy) | increasing | krr_configured_strategy_offline_estimate | 501 | NOT_PROVIDED | 100 | 100 | 23 | +150.5% | +56.2% |
 | Robusta KRR (Configured Strategy) | increasing | krr_configured_strategy_offline_estimate | 495 | NOT_PROVIDED | 100 | 100 | 23 | +147.5% | +56.2% |
 | Robusta KRR (Configured Strategy) | periodic | krr_configured_strategy_offline_estimate | 500 | NOT_PROVIDED | 100 | 100 | 39 | +150.0% | +56.2% |

@@ -1,6 +1,6 @@
 pattern,test_run_id,n_historical_samples,cpu_request_mc,cpu_limit_mc,cpu_request_driver,cpu_limit_driver,mem_request_mib,mem_limit_mib,cpu_forecast_mean_mc,cpu_forecast_max_mc,cpu_p90_hist_mc,cpu_p99_hist_mc,action,cpu_action,mem_action
-stable,stable-low-r4-seed20261019-day5-02,21,680,890,forecast_mean,forecast_max,25,25,583.4532110691715,608.9960602226602,493.83246438158267,495.2396046864963,Increase,Increase,Reduce
-increasing,increasing-low-r9-seed2026110215-day7-10,20,680,890,forecast_mean,forecast_max,25,30,584.0640871735693,612.3285076120277,493.26229463355185,498.1678412406362,Increase,Increase,Reduce
-periodic,periodic-low-r8-seed2026110219-day7-14,20,580,760,historical_p90,historical_p99,35,40,484.639914221097,499.60673111207456,499.9349485587429,500.2397604000468,Increase,Increase,Reduce
-spike,spike-low-r8-seed2026110223-day7-18,20,570,750,historical_p90,historical_p99,45,50,415.1047449584737,415.1047449584737,490.9872825059247,498.86425683371937,Increase,Increase,Reduce
-random_spike,random_spike-low-r8-seed2026110227-day7-22,20,570,750,historical_p90,historical_p99,40,45,312.28678319446976,312.28678319446976,491.14123018635183,495.58662881592886,Increase,Increase,Reduce
+stable,stable-low-r4-seed20261019-day5-02,21,680,890,forecast_mean,forecast_max,25,40,583.4532110691715,608.9960602226602,493.83246438158267,495.2396046864963,Increase,Increase,Reduce
+increasing,increasing-low-r9-seed2026110215-day7-10,20,680,890,forecast_mean,forecast_max,25,40,584.0640871735693,612.3285076120277,493.26229463355185,498.1678412406362,Increase,Increase,Reduce
+periodic,periodic-low-r8-seed2026110219-day7-14,20,580,760,historical_p90,historical_p99,35,45,484.639914221097,499.60673111207456,499.9349485587429,500.2397604000468,Increase,Increase,Reduce
+spike,spike-low-r8-seed2026110223-day7-18,20,570,750,historical_p90,historical_p99,45,60,415.1047449584737,415.1047449584737,490.9872825059247,498.86425683371937,Increase,Increase,Reduce
+random_spike,random_spike-low-r8-seed2026110227-day7-22,20,570,750,historical_p90,historical_p99,40,50,312.28678319446976,312.28678319446976,491.14123018635183,495.58662881592886,Increase,Increase,Reduce

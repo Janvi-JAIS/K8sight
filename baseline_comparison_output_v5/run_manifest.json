@@ -2,7 +2,7 @@
   "static_baseline_source": "right_sizing_output_v3/static_baseline.json",
   "static_baseline_sha256": "ab4e91f9e53c05d2424cd04f78c8ee378d52662deb519b2a95b6529dd709835e",
   "k8sight_recommendations_source": "right_sizing_output_v3/recommendations.json",
-  "k8sight_recommendations_sha256": "4e936b373bc245ad77c813c96eb0a4e135a1b9e90b5e1ecbd4cfe0b7b3d087df",
+  "k8sight_recommendations_sha256": "c1e785afa89d5ec1a22869dac0dcd759c4e258e52de2857df285ddc8ad544d30",
   "split_mapping_file": "/home/janvee/k8sight-locust/dataset_schema_v1/training_datasets/k8sight_cpu_memory_v2/split_mapping.json",
   "split_mapping_sha256": "c638d49b1a6c2b6fff5f5084907240b328ac614f89885caa19d41977e6ffa209",
   "krr_report_source": "reports/krr/krr-php-apache-summary.json",
