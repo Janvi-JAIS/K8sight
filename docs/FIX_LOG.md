@@ -41,3 +41,44 @@
 - Passed: 381 passed
 - Failed: 0
 - Execution time: 142.01s
+
+---
+
+## Phase 2: Linux CFS Quota Throttling and CPU Censoring Corrections
+
+### Implemented & Verified Changes
+1. **Linux CFS Quota Censoring Analysis (`analyze_cfs_censoring.py`)**:
+   - Analyzed 60 validated runs; evaluated 55 valid PHP-Apache benchmark runs across active stress phases.
+   - Verified actual Linux CFS throttling telemetry from `container_cpu_cfs_throttled_periods_total` and `container_cpu_cfs_periods_total`:
+     - **Min throttled ratio**: 54.95%
+     - **Max throttled ratio**: 96.54%
+     - **Mean throttled ratio**: 83.24%
+     - **Median throttled ratio**: 84.06%
+     - **Fraction of censored runs**: 55 / 55 (100.0%)
+   - Output artifacts saved to `cfs_censoring_analysis_v1/`:
+     - `cfs_censoring_summary.csv`
+     - `cfs_censoring_report.json`
+     - `README.md`
+2. **Right-Sizing Engine Censoring Awareness (`right_sizing_engine.py`)**:
+   - Replaced offline throttling proxy (`cpu > limit`) with CFS-counter throttled-period ratio (`delta_throttled / delta_total`).
+   - Exposed CPU censoring indicators:
+     - `frac_samples_near_limit_10pct`: fraction of observations within 10% of CPU limit ceiling.
+     - `cfs_throttled_period_ratio`: from container CFS metrics.
+     - `is_potentially_censored`: flagged if `cfs_throttled_period_ratio > 0.05` or `frac_near_limit_10pct > 0.10`.
+     - `cpu_estimate_type`: set to `"LOWER_BOUND"` if `is_potentially_censored` is true, else `"UNCONSTRAINED"`.
+     - `deprecated_cpu_over_limit_fraction`: preserved for backwards compatibility and diagnostic logging.
+   - Eliminated comparison contradiction in `compare_to_static`:
+     - Verdict is now derived directly from evaluation action and censoring state.
+     - Static baseline is never labeled "roughly adequate" when recommendations require an increase (e.g. +240% CPU). Labeled as `"static under-provisioned (increase required)"` or `"static baseline potentially constrained (CFS throttling observed; lower bound estimate)"`.
+3. **Artifact Regeneration**:
+   - Regenerated `right_sizing_output_v3/` using updated censoring-aware engine (`recommendations.json`, `recommendations.csv`, `run_recommendations.csv`, `comparison.csv`, `run_comparison.csv`, `metrics.json`, `README.md`, `run_manifest.json`).
+   - Regenerated `baseline_comparison_output_v5/` using `compare_right_sizing_baselines.py` (`baseline_comparison.csv`, `baseline_comparison.json`, `run_level_comparison.csv`, `per_pattern_summary.csv`, `metrics.json`, `README.md`, `run_manifest.json`).
+   - Previous versions (`right_sizing_output_v2/` and `baseline_comparison_output_v4/`) strictly retained.
+4. **Uncensored Collection Plan**:
+   - Documented `tools/uncensored_collection_plan.md` providing step-by-step procedures for raising the CPU limit ceiling to 2000m to observe unconstrained workload demand.
+   - Created `experiment_kit/uncensored_experiment_config.json` as a reusable configuration template for future uncensored benchmark runs.
+
+### Test Results (Phase 2 Verification)
+- Targeted test suite: `pytest dataset_schema_v1/tests/test_right_sizing_policy.py test_phase2_cfs_safety.py`
+- Passed: 54 / 54 passed (0 failures)
+

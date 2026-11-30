@@ -1,0 +1,74 @@
+{
+  "experiment_name": "k8sight_uncensored_benchmark_campaign",
+  "description": "Uncensored benchmark workload configuration with 2000m CPU limit ceiling to eliminate Linux CFS throttling",
+  "workload": {
+    "namespace": "default",
+    "deployment": "php-apache",
+    "container": "hpa-example",
+    "image": "registry.k8s.io/hpa-example",
+    "resources": {
+      "requests": {
+        "cpu": "200m",
+        "memory": "64Mi"
+      },
+      "limits": {
+        "cpu": "2000m",
+        "memory": "256Mi"
+      }
+    }
+  },
+  "locust_generator": {
+    "target_url": "http://127.0.0.1:18080",
+    "total_duration_seconds": 1200,
+    "phases": {
+      "baseline_seconds": 120,
+      "active_seconds": 900,
+      "cooldown_seconds": 180
+    },
+    "patterns": [
+      {
+        "pattern": "stable",
+        "replicates": 3,
+        "load_level": "high",
+        "users": 10
+      },
+      {
+        "pattern": "increasing",
+        "replicates": 3,
+        "load_level": "high",
+        "user_range": [2, 20]
+      },
+      {
+        "pattern": "periodic",
+        "replicates": 3,
+        "load_level": "high",
+        "user_range": [4, 16]
+      },
+      {
+        "pattern": "spike",
+        "replicates": 3,
+        "load_level": "high",
+        "spike_users": 20
+      },
+      {
+        "pattern": "random_spike",
+        "replicates": 3,
+        "load_level": "high",
+        "user_range": [4, 24]
+      }
+    ]
+  },
+  "telemetry": {
+    "prometheus_url": "http://127.0.0.1:19091",
+    "scrape_interval_seconds": 15,
+    "cfs_metrics": [
+      "container_cpu_cfs_throttled_periods_total",
+      "container_cpu_cfs_periods_total"
+    ],
+    "censoring_thresholds": {
+      "max_cfs_throttled_period_ratio": 0.01,
+      "max_samples_near_limit_ratio": 0.05,
+      "expected_cpu_estimate_type": "UNCONSTRAINED"
+    }
+  }
+}

@@ -64,3 +64,13 @@ baseline_comparison_output_v2/
 !baseline_comparison_output_v3/baseline_comparison.csv
 !baseline_comparison_output_v3/baseline_comparison.json
 !baseline_comparison_output_v3/krr_offline_evaluation.json
+
+# Whitelisted audit-fixes Phase 2 artifacts
+!cfs_censoring_analysis_v1/*.csv
+!cfs_censoring_analysis_v1/*.json
+!right_sizing_output_v3/*.csv
+!right_sizing_output_v3/*.json
+!baseline_comparison_output_v5/*.csv
+!baseline_comparison_output_v5/*.json
+!experiment_kit/uncensored_experiment_config.json
+

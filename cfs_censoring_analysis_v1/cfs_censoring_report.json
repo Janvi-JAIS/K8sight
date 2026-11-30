@@ -1,0 +1,19 @@
+{
+  "total_runs_evaluated": 60,
+  "valid_runs_count": 60,
+  "invalid_or_missing_count": 0,
+  "php_apache": {
+    "total_runs": 55,
+    "min_throttled_ratio": 0.5494672754946728,
+    "max_throttled_ratio": 0.9653707938582162,
+    "mean_throttled_ratio": 0.8324414601627692,
+    "median_throttled_ratio": 0.8405698778833107,
+    "censored_runs_count": 55,
+    "censored_percentage": 100.0
+  },
+  "nodejs": {
+    "total_runs": 5,
+    "mean_throttled_ratio": 0.41582267466107714,
+    "status": "integrated_advisory_unvalidated"
+  }
+}

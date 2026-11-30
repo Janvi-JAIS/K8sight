@@ -258,7 +258,24 @@ def evaluate_recommendation_action(
     mem_req_chg = pct_change(rec["mem_request_mib"], baseline["mem_request_mib"])
     mem_lim_chg = pct_change(rec["mem_limit_mib"], baseline["mem_limit_mib"])
 
-    throttle_frac = float((cpu_arr > baseline["cpu_limit_mc"]).mean()) if len(cpu_arr) > 0 else 0.0
+    # Phase 2 Core Scientific Correction: CFS counter-based throttled-period ratio
+    cfs_dict = cfs_telemetry if isinstance(cfs_telemetry, dict) else (rec.get("cfs_telemetry") if isinstance(rec.get("cfs_telemetry"), dict) else None)
+    cfs_ratio = None
+    if cfs_dict:
+        ratio_val = cfs_dict.get("throttling_ratio")
+        if isinstance(ratio_val, (int, float)) and not isinstance(ratio_val, bool) and math.isfinite(ratio_val) and 0.0 <= ratio_val <= 1.0:
+            cfs_ratio = float(ratio_val)
+
+    # CPU demand censoring indicators
+    near_limit_thresh = baseline["cpu_limit_mc"] * 0.90
+    frac_near_limit_10pct = float((cpu_arr >= near_limit_thresh).mean()) if len(cpu_arr) > 0 else 0.0
+    cfs_throttled_period_ratio = cfs_ratio if cfs_ratio is not None else 0.0
+    is_potentially_censored = bool(cfs_throttled_period_ratio > 0.05 or frac_near_limit_10pct > 0.10)
+    cpu_estimate_type = "LOWER_BOUND" if is_potentially_censored else "UNCONSTRAINED"
+
+    # Deprecated proxy kept strictly as labeled diagnostic field
+    deprecated_cpu_over_limit_fraction = float((cpu_arr > baseline["cpu_limit_mc"]).mean()) if len(cpu_arr) > 0 else 0.0
+    throttle_frac = cfs_throttled_period_ratio if cfs_ratio is not None else deprecated_cpu_over_limit_fraction
     oom_frac = float((mem_arr > baseline["mem_limit_mib"]).mean()) if len(mem_arr) > 0 else 0.0
     waste_frac = (
         float((cpu_arr < baseline["cpu_request_mc"] * WASTE_UTIL_THRESHOLD).mean())
@@ -269,9 +286,9 @@ def evaluate_recommendation_action(
     cpu_increase_reasons = []
     mem_increase_reasons = []
 
-    if throttle_frac > 0:
+    if deprecated_cpu_over_limit_fraction > 0:
         cpu_increase_reasons.append(
-            f"CPU limit-exceedance proxy on baseline limit ({throttle_frac*100:.1f}% samples over limit [throttling proxy])"
+            f"CPU limit-exceedance proxy on baseline limit ({deprecated_cpu_over_limit_fraction*100:.1f}% samples over limit [throttling proxy])"
         )
     if cpu_req_chg >= INCREASE_THRESHOLD_PCT:
         cpu_increase_reasons.append(
@@ -487,6 +504,12 @@ def evaluate_recommendation_action(
             if mem_candidate_reduce and not allow_mem_reduce:
                 blocked.append(f"candidate memory reduction held at Keep ({'; '.join(mem_gate_reasons)})")
             action_reason = "Retaining current baseline: " + "; ".join(blocked)
+        elif is_potentially_censored:
+            action_reason = (
+                f"Retaining current baseline (LOWER BOUND): observed CPU demand is potentially censored by CFS throttling "
+                f"({cfs_throttled_period_ratio*100:.1f}% throttled periods, {frac_near_limit_10pct*100:.1f}% samples near limit); "
+                f"recommendations represent lower bounds on unconstrained demand."
+            )
         else:
             action_reason = (
                 f"Current baseline allocation is adequate: recommended changes (CPU req {cpu_req_chg:+.1f}%, limit {cpu_lim_chg:+.1f}%; "
@@ -511,7 +534,12 @@ def evaluate_recommendation_action(
         "cpu_limit_change_pct": cpu_lim_chg,
         "mem_request_change_pct": mem_req_chg,
         "mem_limit_change_pct": mem_lim_chg,
+        "cfs_throttled_period_ratio": cfs_throttled_period_ratio,
+        "frac_samples_near_limit_10pct": frac_near_limit_10pct,
+        "is_potentially_censored": is_potentially_censored,
+        "cpu_estimate_type": cpu_estimate_type,
         "throttle_risk_fraction": throttle_frac,
+        "deprecated_cpu_over_limit_fraction": deprecated_cpu_over_limit_fraction,
         "oom_risk_fraction": oom_frac,
         "waste_fraction": waste_frac,
         "cfs_telemetry": cfs_telemetry,
@@ -746,17 +774,21 @@ def compare_to_static(
     oom_frac = float((mem_hist > base["mem_limit_mib"]).mean()) if n > 0 else 0.0
     waste_frac = float((cpu_hist < base["cpu_request_mc"] * WASTE_UTIL_THRESHOLD).mean()) if n > 0 else 0.0
 
-    if throttle_frac > 0 or oom_frac > 0:
-        verdict = "static under-provisioned"
-    elif waste_frac > 0.5:
-        verdict = "static over-provisioned"
-    else:
-        verdict = "static roughly adequate"
-
     def pct_change(new: float, old: float) -> float:
         return float((new - old) / old * 100.0) if old > 0 else 0.0
 
     eval_res = evaluate_recommendation_action(rec, cpu_hist, mem_hist, baseline=base)
+
+    if eval_res["action"] == ACTION_INCREASE:
+        verdict = "static under-provisioned (increase required)"
+    elif eval_res["action"] == ACTION_REDUCE:
+        verdict = "static over-provisioned (reduction safe)"
+    elif eval_res.get("is_potentially_censored"):
+        verdict = "static baseline potentially constrained (CFS throttling observed; lower bound estimate)"
+    elif waste_frac > 0.5:
+        verdict = "static over-provisioned (low utilization)"
+    else:
+        verdict = "static allocation retained (within deadband)"
     return {
         "pattern": rec["pattern"],
         "static_cpu_request_mc": base["cpu_request_mc"],
@@ -774,14 +806,16 @@ def compare_to_static(
         "throttle_risk_fraction_of_samples_over_static_limit": throttle_frac,
         "oom_risk_fraction_of_samples_over_static_mem_limit": oom_frac,
         "waste_fraction_of_samples_under_20pct_of_static_request": waste_frac,
+        "cfs_throttled_period_ratio": eval_res.get("cfs_throttled_period_ratio", 0.0),
+        "is_potentially_censored": eval_res.get("is_potentially_censored", False),
+        "cpu_estimate_type": eval_res.get("cpu_estimate_type", "UNCONSTRAINED"),
         "n_samples_evaluated": n,
         "action": eval_res["action"],
         "cpu_action": eval_res["cpu_action"],
         "mem_action": eval_res["mem_action"],
         "action_reason": eval_res["action_reason"],
         "verdict": verdict,
-        "verdict_rule": "throttle or OOM risk > 0 -> under-provisioned; "
-                       "else waste > 50% of samples -> over-provisioned; else adequate",
+        "verdict_rule": "derived from evaluation action: increase -> under-provisioned; reduce -> over-provisioned; keep -> potentially constrained if CFS throttled else baseline retained",
     }
 
 

@@ -1,0 +1,9 @@
+{
+  "cpu_request_mc": 200,
+  "cpu_limit_mc": 500,
+  "mem_request_mib": 64,
+  "mem_limit_mib": 128,
+  "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+  "data_mode": "recorded_offline",
+  "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+}
