@@ -16,6 +16,9 @@ import json
 import urllib.request
 import urllib.parse
 from pathlib import Path
+import pytest
+
+pytestmark = pytest.mark.integration
 
 BASE_URL = "http://127.0.0.1:8000"
 

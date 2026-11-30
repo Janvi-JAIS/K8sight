@@ -9,8 +9,9 @@ else in this API reads from paths built off this single value.
 from pathlib import Path
 import os
 
-# Override with:  DATA_DIR=/path/to/k8sight-locust python main.py
-DATA_DIR = Path(os.environ.get("K8SIGHT_DATA_DIR", str(Path.home() / "k8sight-locust")))
+# Project root derived dynamically from file location, with optional K8SIGHT_DATA_DIR override
+_DERIVED_ROOT = Path(__file__).resolve().parent.parent.parent
+DATA_DIR = Path(os.environ.get("K8SIGHT_DATA_DIR", str(_DERIVED_ROOT)))
 
 # Multi-run benchmark observation dataset (used for telemetry readers & monitoring series)
 DATASET_CSV = DATA_DIR / "combined_all_patterns_ml.csv"

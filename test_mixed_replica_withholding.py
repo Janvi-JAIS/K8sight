@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import live_pipeline
 
-def run_mixed_replica_test():
+def test_mixed_replica_telemetry_withholding():
     print("==================================================================")
     print("CONTROLLED FIXTURE TEST: Mixed Healthy / Incomplete Replicas")
     print("MODE: Simulated Controlled Fixture (Mocks Prometheus Range Queries)")
@@ -122,5 +122,5 @@ def run_mixed_replica_test():
     print("==================================================================")
 
 if __name__ == "__main__":
-    run_mixed_replica_test()
+    test_mixed_replica_telemetry_withholding()
 

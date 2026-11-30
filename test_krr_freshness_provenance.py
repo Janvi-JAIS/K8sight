@@ -17,6 +17,9 @@ import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+import pytest
+
+pytestmark = pytest.mark.integration
 
 # Setup paths
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ui" / "backend"))

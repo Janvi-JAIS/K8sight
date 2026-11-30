@@ -11,6 +11,7 @@ Verifies:
 """
 
 from pathlib import Path
+import os
 import pytest
 import numpy as np
 import pandas as pd
@@ -26,7 +27,7 @@ from compare_right_sizing_baselines import (
     build_comparison_matrix,
 )
 
-PROJECT_ROOT = Path("/home/janvee/k8sight-locust")
+PROJECT_ROOT = Path(os.environ.get("K8SIGHT_DATA_DIR", str(Path(__file__).resolve().parent.parent.parent)))
 
 
 # ----------------------------------------------------------------------
