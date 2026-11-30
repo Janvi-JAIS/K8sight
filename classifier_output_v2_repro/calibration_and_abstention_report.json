@@ -1,0 +1,124 @@
+{
+  "calibration_method": "sigmoid",
+  "cv_scheme": "StratifiedGroupKFold(n_splits=5)",
+  "test_window_accuracy": 0.7527,
+  "test_run_level_accuracy": 0.7,
+  "run_level_bootstrap_95ci": [
+    0.4,
+    1.0
+  ],
+  "abstention_thresholds": [
+    {
+      "confidence_threshold": 0.4,
+      "accepted_samples": 90,
+      "abstained_samples": 3,
+      "abstention_rate": 0.0323,
+      "accuracy_on_accepted": 0.7667,
+      "safe_fallback": "Keep (reduction prohibited)"
+    },
+    {
+      "confidence_threshold": 0.5,
+      "accepted_samples": 77,
+      "abstained_samples": 16,
+      "abstention_rate": 0.172,
+      "accuracy_on_accepted": 0.8052,
+      "safe_fallback": "Keep (reduction prohibited)"
+    },
+    {
+      "confidence_threshold": 0.6,
+      "accepted_samples": 56,
+      "abstained_samples": 37,
+      "abstention_rate": 0.3978,
+      "accuracy_on_accepted": 0.8214,
+      "safe_fallback": "Keep (reduction prohibited)"
+    },
+    {
+      "confidence_threshold": 0.7,
+      "accepted_samples": 32,
+      "abstained_samples": 61,
+      "abstention_rate": 0.6559,
+      "accuracy_on_accepted": 0.8125,
+      "safe_fallback": "Keep (reduction prohibited)"
+    },
+    {
+      "confidence_threshold": 0.8,
+      "accepted_samples": 13,
+      "abstained_samples": 80,
+      "abstention_rate": 0.8602,
+      "accuracy_on_accepted": 0.9231,
+      "safe_fallback": "Keep (reduction prohibited)"
+    }
+  ],
+  "per_run_results": [
+    {
+      "run_id": "increasing-low-r3-seed20261021-20261018-day5-04",
+      "true_pattern": "increasing",
+      "calibrated_majority_prediction": "increasing",
+      "mean_calibrated_confidence": 0.8206,
+      "correct": true
+    },
+    {
+      "run_id": "increasing-low-r9-seed2026110215-day7-10",
+      "true_pattern": "increasing",
+      "calibrated_majority_prediction": "stable",
+      "mean_calibrated_confidence": 0.5554,
+      "correct": false
+    },
+    {
+      "run_id": "periodic-low-r4-seed20261017-20261018-day5-08",
+      "true_pattern": "periodic",
+      "calibrated_majority_prediction": "periodic",
+      "mean_calibrated_confidence": 0.5569,
+      "correct": true
+    },
+    {
+      "run_id": "periodic-low-r8-seed2026110219-day7-14",
+      "true_pattern": "periodic",
+      "calibrated_majority_prediction": "periodic",
+      "mean_calibrated_confidence": 0.5491,
+      "correct": true
+    },
+    {
+      "run_id": "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "true_pattern": "random_spike",
+      "calibrated_majority_prediction": "stable",
+      "mean_calibrated_confidence": 0.6495,
+      "correct": false
+    },
+    {
+      "run_id": "random_spike-low-r8-seed2026110227-day7-22",
+      "true_pattern": "random_spike",
+      "calibrated_majority_prediction": "random_spike",
+      "mean_calibrated_confidence": 0.5845,
+      "correct": true
+    },
+    {
+      "run_id": "spike-low-r4-seed20261017-20261018-day5-11",
+      "true_pattern": "spike",
+      "calibrated_majority_prediction": "spike",
+      "mean_calibrated_confidence": 0.6769,
+      "correct": true
+    },
+    {
+      "run_id": "spike-low-r8-seed2026110223-day7-18",
+      "true_pattern": "spike",
+      "calibrated_majority_prediction": "spike",
+      "mean_calibrated_confidence": 0.6667,
+      "correct": true
+    },
+    {
+      "run_id": "stable-low-r10-seed2026110210-day7-05",
+      "true_pattern": "stable",
+      "calibrated_majority_prediction": "stable",
+      "mean_calibrated_confidence": 0.6981,
+      "correct": true
+    },
+    {
+      "run_id": "stable-low-r4-seed20261019-day5-02",
+      "true_pattern": "stable",
+      "calibrated_majority_prediction": "increasing",
+      "mean_calibrated_confidence": 0.5854,
+      "correct": false
+    }
+  ]
+}

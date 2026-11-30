@@ -1,0 +1,6 @@
+true_pattern,selected_model,predictions_count,routing_accuracy,gt_routed_mae,pred_routed_mae,naive_mae,delta_mae,delta_pct
+stable,naive,44,0.45454545454545453,49.89,76.28,49.89,26.39,52.9
+increasing,drift,40,0.5,98.25,77.58,100.6,-20.68,-21.0
+periodic,seasonal_naive,44,1.0,51.66,51.66,66.77,0.0,0.0
+spike,naive,44,1.0,83.19,83.19,83.19,0.0,0.0
+random_spike,naive,40,0.5,39.95,39.95,39.95,0.0,0.0

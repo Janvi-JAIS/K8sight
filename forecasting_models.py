@@ -53,14 +53,18 @@ class DriftModel:
 class SeasonalNaiveModel:
     name = "seasonal_naive"
 
+    def __init__(self, seasonal_period=None):
+        self.seasonal_period = seasonal_period if seasonal_period is not None else SEASONAL_PERIOD
+
     def fit(self, y):
         self.y = np.asarray(y, dtype=float)
         return self
 
     def predict(self, h):
         n = len(self.y)
-        return np.array([self.y[n - SEASONAL_PERIOD + (i % SEASONAL_PERIOD)]
-                         if n >= SEASONAL_PERIOD else self.y[-1] for i in range(h)])
+        period = self.seasonal_period
+        return np.array([self.y[n - period + (i % period)]
+                         if n >= period else self.y[-1] for i in range(h)])
 
 
 class HoltModel:
@@ -85,16 +89,20 @@ class HoltModel:
 class HoltWintersModel:
     name = "holt_winters"
 
+    def __init__(self, seasonal_period=None):
+        self.seasonal_period = seasonal_period if seasonal_period is not None else SEASONAL_PERIOD
+
     def fit(self, y):
         y = np.asarray(y, dtype=float)
+        period = self.seasonal_period
         try:
-            if len(y) < 2 * SEASONAL_PERIOD:
+            if len(y) < 2 * period:
                 raise ValueError("not enough points for a seasonal model")
             self.fitted = ExponentialSmoothing(y, trend="add", seasonal="add",
-                                               seasonal_periods=SEASONAL_PERIOD).fit()
+                                               seasonal_periods=period).fit()
             self.ok = True
         except Exception:
-            self.fallback = SeasonalNaiveModel().fit(y)
+            self.fallback = SeasonalNaiveModel(seasonal_period=period).fit(y)
             self.ok = False
         return self
 
@@ -128,13 +136,6 @@ class ArimaModel:
             return np.asarray(self.fitted.forecast(h))
         return self.fallback.predict(h)
 
-
-def model_registry_for(pattern):
-    reg = {"naive": NaiveModel, "drift": DriftModel, "holt": HoltModel, "arima": ArimaModel}
-    if pattern == "periodic":
-        reg["seasonal_naive"] = SeasonalNaiveModel
-        reg["holt_winters"] = HoltWintersModel
-    return reg
 
 def model_registry_for(pattern):
     reg = {"naive": NaiveModel, "drift": DriftModel, "holt": HoltModel, "arima": ArimaModel}

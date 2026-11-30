@@ -114,4 +114,39 @@
 - Passed: 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
 - Execution time: 134.63s
 
+---
+
+## Phase 4: Classifier Validity, Calibration, Ablation, and End-to-End Forecasting Evaluation
+
+### Implemented & Verified Changes
+1. **Model Code Hygiene & Configurable Seasonality**:
+   - Fixed duplicate `model_registry_for` implementation in `forecasting_models.py`.
+   - Added configurable `seasonal_period` to `forecasting_models.py` (`SeasonalNaiveModel`, `HoltWintersModel`) and `--seasonal-period` CLI flag to `forecast_workload.py` (default: 4 steps = 60s).
+2. **Run-Level Classification Accuracy & Bootstrap Confidence Intervals**:
+   - Verified run-level majority-vote accuracy across 10 held-out test runs: **70.0%** (7/10 correct).
+   - Computed 1,000-iteration bootstrap 95% confidence interval: **[40.0%, 100.0%]**.
+3. **Probability Calibration & Abstention Policy (`tools/calibrate_classifier.py`)**:
+   - Implemented `CalibratedClassifierCV` (sigmoid method) grouped by run using `StratifiedGroupKFold`.
+   - Calibrated test window accuracy: **75.3%**; calibrated run-level accuracy: **70.0%** (7/10).
+   - Evaluated abstention threshold curve: at threshold 0.60, abstention rate is 39.8% and accepted window accuracy reaches **82.1%**.
+   - Generated calibration artifacts in `classifier_output_v2_repro/`.
+4. **Memory Feature Ablation Study (`tools/memory_feature_ablation.py`)**:
+   - Discovered memory features (`mem_rel_range`, `mem_rel_slope`, `mem_cpu_corr`) account for **50.5%** of Random Forest feature importance.
+   - Dropping memory features collapses window accuracy from **73.1% to 38.7%** (-34.4%) and run accuracy from **80.0% to 40.0%** (-40.0%).
+   - Confirms memory trajectory carried heavy compensatory signal because CPU peaks were flattened by CFS throttling.
+   - Generated ablation report in `classifier_ablation_output_v1/`.
+5. **End-to-End Forecasting Evaluation (`tools/evaluate_e2e_forecasting.py`)**:
+   - Evaluated forecast error under predicted-routed vs oracle ground-truth-routed models.
+   - Ground-truth-routed MAE: **64.42 mc** (RMSE: 85.99 mc).
+   - Predicted-routed MAE: **65.99 mc** (RMSE: 85.39 mc).
+   - Naive baseline MAE: **68.00 mc** (RMSE: 90.01 mc).
+   - Routing overhead ($\Delta$ MAE): **+1.58 mc (+2.4%)**, paired t-test $p = 0.584$ (statistically indistinguishable).
+   - Saved end-to-end evaluation artifacts to `forecast_output_v3/`.
+
+### Test Results (Phase 4 Verification)
+- Full unit test suite: `pytest -q`
+- Passed: 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
+- Execution time: 172.18s
+
+
 

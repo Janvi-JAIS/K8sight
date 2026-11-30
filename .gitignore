@@ -74,3 +74,12 @@ baseline_comparison_output_v2/
 !baseline_comparison_output_v5/*.json
 !experiment_kit/uncensored_experiment_config.json
 
+# Whitelisted audit-fixes Phase 4 artifacts
+!classifier_ablation_output_v1/*.json
+!classifier_ablation_output_v1/*.csv
+!classifier_output_v2_repro/*.json
+!classifier_output_v2_repro/*.csv
+!forecast_output_v3/*.json
+!forecast_output_v3/*.csv
+
+

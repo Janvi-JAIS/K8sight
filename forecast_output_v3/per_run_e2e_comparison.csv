@@ -1,0 +1,11 @@
+run_id,true_pattern,predicted_pattern,routing_correct,gt_model,pred_model,gt_routed_mae,pred_routed_mae,delta_mae
+increasing-low-r3-seed20261021-20261018-day5-04,increasing,increasing,True,drift,drift,70.1,70.1,0.0
+increasing-low-r9-seed2026110215-day7-10,increasing,stable,False,drift,naive,126.4,85.05,-41.35
+periodic-low-r4-seed20261017-20261018-day5-08,periodic,periodic,True,seasonal_naive,seasonal_naive,27.96,27.96,0.0
+periodic-low-r8-seed2026110219-day7-14,periodic,periodic,True,seasonal_naive,seasonal_naive,80.1,80.1,0.0
+random_spike-low-r4-seed20261017-20261018-day5-14,random_spike,stable,False,naive,naive,47.61,47.61,0.0
+random_spike-low-r8-seed2026110227-day7-22,random_spike,random_spike,True,naive,naive,32.28,32.28,0.0
+spike-low-r4-seed20261017-20261018-day5-11,spike,spike,True,naive,naive,101.68,101.68,0.0
+spike-low-r8-seed2026110223-day7-18,spike,spike,True,naive,naive,61.0,61.0,0.0
+stable-low-r10-seed2026110210-day7-05,stable,stable,True,naive,naive,45.16,45.16,0.0
+stable-low-r4-seed20261019-day5-02,stable,increasing,False,naive,drift,53.83,102.22,48.38

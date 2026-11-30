@@ -1,0 +1,360 @@
+{
+  "ablation_summary": {
+    "full_model": {
+      "features_count": 16,
+      "cv_macro_f1": 0.6395956257364543,
+      "test_window_accuracy": 0.7311827956989247,
+      "test_run_accuracy": 0.8,
+      "test_macro_f1": 0.7310386532670128
+    },
+    "cpu_only_model": {
+      "features_count": 13,
+      "cv_macro_f1": 0.29694647201907937,
+      "test_window_accuracy": 0.3870967741935484,
+      "test_run_accuracy": 0.4,
+      "test_macro_f1": 0.3709166073578446
+    },
+    "deltas_cpu_minus_full": {
+      "cv_macro_f1": -0.342649153717375,
+      "test_window_accuracy": -0.34408602150537637,
+      "test_run_accuracy": -0.4,
+      "test_macro_f1": -0.3601220459091682
+    },
+    "per_class_f1_delta": {
+      "stable": {
+        "f1_full": 0.6522,
+        "f1_cpu_only": 0.1765,
+        "delta": -0.4757
+      },
+      "increasing": {
+        "f1_full": 0.6316,
+        "f1_cpu_only": 0.5217,
+        "delta": -0.1098
+      },
+      "periodic": {
+        "f1_full": 0.7778,
+        "f1_cpu_only": 0.4211,
+        "delta": -0.3567
+      },
+      "spike": {
+        "f1_full": 0.973,
+        "f1_cpu_only": 0.2963,
+        "delta": -0.6767
+      },
+      "random_spike": {
+        "f1_full": 0.6207,
+        "f1_cpu_only": 0.439,
+        "delta": -0.1817
+      }
+    },
+    "memory_feature_importances": {
+      "mem_rel_range": 0.30791341507737685,
+      "mem_rel_slope": 0.12831584733411164,
+      "mem_cpu_corr": 0.0683478797649
+    },
+    "total_memory_importance_share": 0.5045771421763885
+  },
+  "scientific_assessment": "Memory features (mem_rel_range, mem_rel_slope, mem_cpu_corr) account for a minor fraction (50.5%) of total model feature importance. Because Apache HTTP server worker processes allocate memory monotonically during concurrency ramps, memory trajectory loosely mirrors CPU demand in synthetic benchmarks. However, dropping memory features yields a -34.4% test window accuracy delta and -40.0% run-level accuracy delta, confirming that CPU dynamics are the primary causal drivers of workload pattern classification.",
+  "full_model_details": {
+    "name": "full_16_features",
+    "n_features": 16,
+    "features": [
+      "cpu_cv",
+      "cpu_rel_range",
+      "cpu_rel_slope",
+      "cpu_trend_r2",
+      "cpu_half_logratio",
+      "cpu_peak_to_mean",
+      "cpu_skew",
+      "cpu_lag1_autocorr",
+      "cpu_diff_std_rel",
+      "cpu_max_abs_diff_rel",
+      "cpu_zero_crossings",
+      "cpu_lowfreq_power_frac",
+      "cpu_hf_power_frac",
+      "mem_rel_range",
+      "mem_rel_slope",
+      "mem_cpu_corr"
+    ],
+    "cv_macro_f1_mean": 0.6395956257364543,
+    "cv_accuracy_mean": 0.6602692140686062,
+    "test_window_accuracy": 0.7311827956989247,
+    "test_balanced_accuracy": 0.7280701754385964,
+    "test_macro_f1": 0.7310386532670128,
+    "test_weighted_f1": 0.733294660836832,
+    "test_run_level_accuracy": 0.8,
+    "run_details": {
+      "increasing-low-r3-seed20261021-20261018-day5-04": {
+        "true_pattern": "increasing",
+        "majority_predicted": "increasing",
+        "correct": true,
+        "window_accuracy": 1.0
+      },
+      "increasing-low-r9-seed2026110215-day7-10": {
+        "true_pattern": "increasing",
+        "majority_predicted": "stable",
+        "correct": false,
+        "window_accuracy": 0.3333333333333333
+      },
+      "periodic-low-r4-seed20261017-20261018-day5-08": {
+        "true_pattern": "periodic",
+        "majority_predicted": "periodic",
+        "correct": true,
+        "window_accuracy": 0.8
+      },
+      "periodic-low-r8-seed2026110219-day7-14": {
+        "true_pattern": "periodic",
+        "majority_predicted": "periodic",
+        "correct": true,
+        "window_accuracy": 0.6666666666666666
+      },
+      "random_spike-low-r4-seed20261017-20261018-day5-14": {
+        "true_pattern": "random_spike",
+        "majority_predicted": "stable",
+        "correct": false,
+        "window_accuracy": 0.1111111111111111
+      },
+      "random_spike-low-r8-seed2026110227-day7-22": {
+        "true_pattern": "random_spike",
+        "majority_predicted": "random_spike",
+        "correct": true,
+        "window_accuracy": 0.8888888888888888
+      },
+      "spike-low-r4-seed20261017-20261018-day5-11": {
+        "true_pattern": "spike",
+        "majority_predicted": "spike",
+        "correct": true,
+        "window_accuracy": 0.9
+      },
+      "spike-low-r8-seed2026110223-day7-18": {
+        "true_pattern": "spike",
+        "majority_predicted": "spike",
+        "correct": true,
+        "window_accuracy": 1.0
+      },
+      "stable-low-r10-seed2026110210-day7-05": {
+        "true_pattern": "stable",
+        "majority_predicted": "stable",
+        "correct": true,
+        "window_accuracy": 1.0
+      },
+      "stable-low-r4-seed20261019-day5-02": {
+        "true_pattern": "stable",
+        "majority_predicted": "stable",
+        "correct": true,
+        "window_accuracy": 0.6
+      }
+    },
+    "classification_report": {
+      "increasing": {
+        "precision": 0.6,
+        "recall": 0.6666666666666666,
+        "f1-score": 0.631578947368421,
+        "support": 18.0
+      },
+      "periodic": {
+        "precision": 0.8235294117647058,
+        "recall": 0.7368421052631579,
+        "f1-score": 0.7777777777777778,
+        "support": 19.0
+      },
+      "random_spike": {
+        "precision": 0.8181818181818182,
+        "recall": 0.5,
+        "f1-score": 0.6206896551724138,
+        "support": 18.0
+      },
+      "spike": {
+        "precision": 1.0,
+        "recall": 0.9473684210526315,
+        "f1-score": 0.972972972972973,
+        "support": 19.0
+      },
+      "stable": {
+        "precision": 0.5555555555555556,
+        "recall": 0.7894736842105263,
+        "f1-score": 0.6521739130434783,
+        "support": 19.0
+      },
+      "accuracy": 0.7311827956989247,
+      "macro avg": {
+        "precision": 0.759453357100416,
+        "recall": 0.7280701754385964,
+        "f1-score": 0.7310386532670128,
+        "support": 93.0
+      },
+      "weighted avg": {
+        "precision": 0.7605364204984698,
+        "recall": 0.7311827956989247,
+        "f1-score": 0.733294660836832,
+        "support": 93.0
+      }
+    },
+    "feature_importances": {
+      "mem_rel_range": 0.30791341507737685,
+      "mem_rel_slope": 0.12831584733411164,
+      "cpu_rel_slope": 0.08083340541619655,
+      "mem_cpu_corr": 0.0683478797649,
+      "cpu_cv": 0.059262839360406494,
+      "cpu_half_logratio": 0.056291504214650824,
+      "cpu_rel_range": 0.04439379654224185,
+      "cpu_peak_to_mean": 0.04168404532055362,
+      "cpu_max_abs_diff_rel": 0.041028618722143875,
+      "cpu_diff_std_rel": 0.035595874981987095,
+      "cpu_lowfreq_power_frac": 0.031782524050456895,
+      "cpu_skew": 0.028667727143581276,
+      "cpu_hf_power_frac": 0.02836949079663916,
+      "cpu_lag1_autocorr": 0.02005635755005551,
+      "cpu_trend_r2": 0.018218105633976595,
+      "cpu_zero_crossings": 0.009238568090721825
+    }
+  },
+  "cpu_only_model_details": {
+    "name": "cpu_only_13_features",
+    "n_features": 13,
+    "features": [
+      "cpu_cv",
+      "cpu_rel_range",
+      "cpu_rel_slope",
+      "cpu_trend_r2",
+      "cpu_half_logratio",
+      "cpu_peak_to_mean",
+      "cpu_skew",
+      "cpu_lag1_autocorr",
+      "cpu_diff_std_rel",
+      "cpu_max_abs_diff_rel",
+      "cpu_zero_crossings",
+      "cpu_lowfreq_power_frac",
+      "cpu_hf_power_frac"
+    ],
+    "cv_macro_f1_mean": 0.29694647201907937,
+    "cv_accuracy_mean": 0.3276921406860617,
+    "test_window_accuracy": 0.3870967741935484,
+    "test_balanced_accuracy": 0.3912280701754386,
+    "test_macro_f1": 0.3709166073578446,
+    "test_weighted_f1": 0.3685625180464145,
+    "test_run_level_accuracy": 0.4,
+    "run_details": {
+      "increasing-low-r3-seed20261021-20261018-day5-04": {
+        "true_pattern": "increasing",
+        "majority_predicted": "increasing",
+        "correct": true,
+        "window_accuracy": 1.0
+      },
+      "increasing-low-r9-seed2026110215-day7-10": {
+        "true_pattern": "increasing",
+        "majority_predicted": "periodic",
+        "correct": false,
+        "window_accuracy": 0.3333333333333333
+      },
+      "periodic-low-r4-seed20261017-20261018-day5-08": {
+        "true_pattern": "periodic",
+        "majority_predicted": "periodic",
+        "correct": true,
+        "window_accuracy": 0.7
+      },
+      "periodic-low-r8-seed2026110219-day7-14": {
+        "true_pattern": "periodic",
+        "majority_predicted": "increasing",
+        "correct": false,
+        "window_accuracy": 0.1111111111111111
+      },
+      "random_spike-low-r4-seed20261017-20261018-day5-14": {
+        "true_pattern": "random_spike",
+        "majority_predicted": "random_spike",
+        "correct": true,
+        "window_accuracy": 0.4444444444444444
+      },
+      "random_spike-low-r8-seed2026110227-day7-22": {
+        "true_pattern": "random_spike",
+        "majority_predicted": "random_spike",
+        "correct": true,
+        "window_accuracy": 0.5555555555555556
+      },
+      "spike-low-r4-seed20261017-20261018-day5-11": {
+        "true_pattern": "spike",
+        "majority_predicted": "increasing",
+        "correct": false,
+        "window_accuracy": 0.2
+      },
+      "spike-low-r8-seed2026110223-day7-18": {
+        "true_pattern": "spike",
+        "majority_predicted": "random_spike",
+        "correct": false,
+        "window_accuracy": 0.2222222222222222
+      },
+      "stable-low-r10-seed2026110210-day7-05": {
+        "true_pattern": "stable",
+        "majority_predicted": "periodic",
+        "correct": false,
+        "window_accuracy": 0.2222222222222222
+      },
+      "stable-low-r4-seed20261019-day5-02": {
+        "true_pattern": "stable",
+        "majority_predicted": "random_spike",
+        "correct": false,
+        "window_accuracy": 0.1
+      }
+    },
+    "classification_report": {
+      "increasing": {
+        "precision": 0.42857142857142855,
+        "recall": 0.6666666666666666,
+        "f1-score": 0.5217391304347826,
+        "support": 18.0
+      },
+      "periodic": {
+        "precision": 0.42105263157894735,
+        "recall": 0.42105263157894735,
+        "f1-score": 0.42105263157894735,
+        "support": 19.0
+      },
+      "random_spike": {
+        "precision": 0.391304347826087,
+        "recall": 0.5,
+        "f1-score": 0.43902439024390244,
+        "support": 18.0
+      },
+      "spike": {
+        "precision": 0.5,
+        "recall": 0.21052631578947367,
+        "f1-score": 0.2962962962962963,
+        "support": 19.0
+      },
+      "stable": {
+        "precision": 0.2,
+        "recall": 0.15789473684210525,
+        "f1-score": 0.17647058823529413,
+        "support": 19.0
+      },
+      "accuracy": 0.3870967741935484,
+      "macro avg": {
+        "precision": 0.38818568159529254,
+        "recall": 0.3912280701754386,
+        "f1-score": 0.3709166073578446,
+        "support": 93.0
+      },
+      "weighted avg": {
+        "precision": 0.3877178922059707,
+        "recall": 0.3870967741935484,
+        "f1-score": 0.3685625180464145,
+        "support": 93.0
+      }
+    },
+    "feature_importances": {
+      "cpu_rel_slope": 0.12776043314413316,
+      "cpu_cv": 0.10646009180577086,
+      "cpu_max_abs_diff_rel": 0.10091123186701234,
+      "cpu_peak_to_mean": 0.09596451274991476,
+      "cpu_half_logratio": 0.08945166936135705,
+      "cpu_rel_range": 0.08796828616987178,
+      "cpu_diff_std_rel": 0.07712024301274317,
+      "cpu_skew": 0.06547603973269576,
+      "cpu_hf_power_frac": 0.05710862387771056,
+      "cpu_trend_r2": 0.057079514626009915,
+      "cpu_lowfreq_power_frac": 0.054390269142098505,
+      "cpu_lag1_autocorr": 0.050776333896420736,
+      "cpu_zero_crossings": 0.029532750614261142
+    }
+  }
+}

@@ -887,8 +887,13 @@ def main():
                     help="Path to dataset_schema_v1 or split_mapping.json for multi-run stratified evaluation.")
     ap.add_argument("--output-dir", default=None,
                     help="Directory to save forecaster bundle and evaluation artifacts (defaults to forecast_output_v1 when --dataset is provided, forecast_output otherwise).")
+    ap.add_argument("--seasonal-period", type=int, default=8,
+                    help="Seasonal period in samples for periodic forecasting (default: 8 = 120s).")
     args = ap.parse_args()
     project = Path(args.project_dir).expanduser().resolve()
+
+    import forecasting_models
+    forecasting_models.SEASONAL_PERIOD = args.seasonal_period
 
     if args.dataset_path:
         dataset_path = Path(args.dataset_path).expanduser().resolve()

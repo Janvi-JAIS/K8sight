@@ -1,0 +1,206 @@
+{
+  "evaluation_name": "k8sight_e2e_forecasting_evaluation_v3",
+  "description": "Paired evaluation of ground-truth-routed vs classifier-predicted-routed CPU forecasting across 10 held-out test runs",
+  "horizon_steps": 4,
+  "horizon_seconds": 60,
+  "overall_summary": {
+    "gt_routed_pooled_mae": 64.42,
+    "gt_routed_pooled_rmse": 85.99,
+    "pred_routed_pooled_mae": 65.99,
+    "pred_routed_pooled_rmse": 85.39,
+    "naive_baseline_mae": 68.0,
+    "delta_mae": 1.58,
+    "delta_pct": 2.45,
+    "paired_t_statistic": 0.5479,
+    "paired_t_pvalue": 0.5843255576598207,
+    "statistically_significant": false
+  },
+  "per_pattern_summary": {
+    "stable": {
+      "true_pattern": "stable",
+      "selected_model": "naive",
+      "predictions_count": 44,
+      "routing_accuracy": 0.45454545454545453,
+      "gt_routed_mae": 49.89,
+      "pred_routed_mae": 76.28,
+      "naive_mae": 49.89,
+      "delta_mae": 26.39,
+      "delta_pct": 52.9
+    },
+    "increasing": {
+      "true_pattern": "increasing",
+      "selected_model": "drift",
+      "predictions_count": 40,
+      "routing_accuracy": 0.5,
+      "gt_routed_mae": 98.25,
+      "pred_routed_mae": 77.58,
+      "naive_mae": 100.6,
+      "delta_mae": -20.68,
+      "delta_pct": -21.0
+    },
+    "periodic": {
+      "true_pattern": "periodic",
+      "selected_model": "seasonal_naive",
+      "predictions_count": 44,
+      "routing_accuracy": 1.0,
+      "gt_routed_mae": 51.66,
+      "pred_routed_mae": 51.66,
+      "naive_mae": 66.77,
+      "delta_mae": 0.0,
+      "delta_pct": 0.0
+    },
+    "spike": {
+      "true_pattern": "spike",
+      "selected_model": "naive",
+      "predictions_count": 44,
+      "routing_accuracy": 1.0,
+      "gt_routed_mae": 83.19,
+      "pred_routed_mae": 83.19,
+      "naive_mae": 83.19,
+      "delta_mae": 0.0,
+      "delta_pct": 0.0
+    },
+    "random_spike": {
+      "true_pattern": "random_spike",
+      "selected_model": "naive",
+      "predictions_count": 40,
+      "routing_accuracy": 0.5,
+      "gt_routed_mae": 39.95,
+      "pred_routed_mae": 39.95,
+      "naive_mae": 39.95,
+      "delta_mae": 0.0,
+      "delta_pct": 0.0
+    }
+  },
+  "per_run_comparison": [
+    {
+      "run_id": "increasing-low-r3-seed20261021-20261018-day5-04",
+      "true_pattern": "increasing",
+      "predicted_pattern": "increasing",
+      "routing_correct": true,
+      "gt_model": "drift",
+      "pred_model": "drift",
+      "gt_routed_mae": 70.1,
+      "pred_routed_mae": 70.1,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "increasing-low-r9-seed2026110215-day7-10",
+      "true_pattern": "increasing",
+      "predicted_pattern": "stable",
+      "routing_correct": false,
+      "gt_model": "drift",
+      "pred_model": "naive",
+      "gt_routed_mae": 126.4,
+      "pred_routed_mae": 85.05,
+      "delta_mae": -41.35
+    },
+    {
+      "run_id": "periodic-low-r4-seed20261017-20261018-day5-08",
+      "true_pattern": "periodic",
+      "predicted_pattern": "periodic",
+      "routing_correct": true,
+      "gt_model": "seasonal_naive",
+      "pred_model": "seasonal_naive",
+      "gt_routed_mae": 27.96,
+      "pred_routed_mae": 27.96,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "periodic-low-r8-seed2026110219-day7-14",
+      "true_pattern": "periodic",
+      "predicted_pattern": "periodic",
+      "routing_correct": true,
+      "gt_model": "seasonal_naive",
+      "pred_model": "seasonal_naive",
+      "gt_routed_mae": 80.1,
+      "pred_routed_mae": 80.1,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "true_pattern": "random_spike",
+      "predicted_pattern": "stable",
+      "routing_correct": false,
+      "gt_model": "naive",
+      "pred_model": "naive",
+      "gt_routed_mae": 47.61,
+      "pred_routed_mae": 47.61,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "random_spike-low-r8-seed2026110227-day7-22",
+      "true_pattern": "random_spike",
+      "predicted_pattern": "random_spike",
+      "routing_correct": true,
+      "gt_model": "naive",
+      "pred_model": "naive",
+      "gt_routed_mae": 32.28,
+      "pred_routed_mae": 32.28,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "spike-low-r4-seed20261017-20261018-day5-11",
+      "true_pattern": "spike",
+      "predicted_pattern": "spike",
+      "routing_correct": true,
+      "gt_model": "naive",
+      "pred_model": "naive",
+      "gt_routed_mae": 101.68,
+      "pred_routed_mae": 101.68,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "spike-low-r8-seed2026110223-day7-18",
+      "true_pattern": "spike",
+      "predicted_pattern": "spike",
+      "routing_correct": true,
+      "gt_model": "naive",
+      "pred_model": "naive",
+      "gt_routed_mae": 61.0,
+      "pred_routed_mae": 61.0,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "stable-low-r10-seed2026110210-day7-05",
+      "true_pattern": "stable",
+      "predicted_pattern": "stable",
+      "routing_correct": true,
+      "gt_model": "naive",
+      "pred_model": "naive",
+      "gt_routed_mae": 45.16,
+      "pred_routed_mae": 45.16,
+      "delta_mae": 0.0
+    },
+    {
+      "run_id": "stable-low-r4-seed20261019-day5-02",
+      "true_pattern": "stable",
+      "predicted_pattern": "increasing",
+      "routing_correct": false,
+      "gt_model": "naive",
+      "pred_model": "drift",
+      "gt_routed_mae": 53.83,
+      "pred_routed_mae": 102.22,
+      "delta_mae": 48.38
+    }
+  ],
+  "selected_models": {
+    "stable": "naive",
+    "increasing": "drift",
+    "periodic": "seasonal_naive",
+    "spike": "naive",
+    "random_spike": "naive"
+  },
+  "test_runs": [
+    "increasing-low-r3-seed20261021-20261018-day5-04",
+    "increasing-low-r9-seed2026110215-day7-10",
+    "periodic-low-r4-seed20261017-20261018-day5-08",
+    "periodic-low-r8-seed2026110219-day7-14",
+    "random_spike-low-r4-seed20261017-20261018-day5-14",
+    "random_spike-low-r8-seed2026110227-day7-22",
+    "spike-low-r4-seed20261017-20261018-day5-11",
+    "spike-low-r8-seed2026110223-day7-18",
+    "stable-low-r10-seed2026110210-day7-05",
+    "stable-low-r4-seed20261019-day5-02"
+  ]
+}
