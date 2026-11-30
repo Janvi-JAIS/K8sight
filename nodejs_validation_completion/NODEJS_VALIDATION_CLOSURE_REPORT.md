@@ -20,6 +20,8 @@ To test cross-stack generalization and domain transfer, an independent Node.js c
 4. **`node-spike-safety8u-r1`** (Quarantined Safety Run)
 5. **`node-random-spike-safety8u-r1`** (Quarantined Safety Run)
 
+**Workload Status**: **Integrated, advisory, unvalidated**. Node.js is integrated into Kubernetes cluster discovery and UI monitoring, generates advisory right-sizing proposals, but remains unvalidated under live closed-loop control or production traffic. Window classification accuracy is 1 out of 4 (25.0%), reflecting severe out-of-distribution domain shift.
+
 This document integrates and reconciles the technical findings across five preceding diagnostic audits:
 - [`gap_analysis.md`](file:///home/janvee/k8sight-locust/nodejs_validation_completion/gap_analysis.md)
 - [`classification_diagnostic.md`](file:///home/janvee/k8sight-locust/nodejs_validation_completion/classification_diagnostic.md)
@@ -107,7 +109,7 @@ The frozen PHP-trained Random Forest Classifier V2 was evaluated on Node.js feat
 - **Confidence Deficit [MEASURED RESULT]:**  
   Across all 7 windows, the maximum Random Forest class probability was **$\le 0.45$**. Not a single window reached the model’s internal high-confidence threshold of $0.60$.
 - **Domain Shift Root Cause [OFFLINE CALCULATION]:**  
-  Node.js exhibits single-threaded event loop characteristics and compact V8 memory footprints ($\approx 20\text{--}25\text{ MiB}$ vs. PHP-Apache's multi-process memory footprint of $\approx 50\text{--}180\text{ MiB}$). In addition, Node.js CPU utilization exhibited rapid burst-decay dynamics under synchronous loop processing, violating PHP-learned variance and percentile correlations.
+  Node.js exhibits single-threaded event loop characteristics and compact V8 memory footprints ($\approx 17\text{--}40\text{ MiB}$ vs. PHP-Apache's multi-process memory footprint of $\approx 50\text{--}180\text{ MiB}$). In addition, Node.js CPU utilization exhibited rapid burst-decay dynamics under synchronous loop processing, violating PHP-learned variance and percentile correlations.
 
 ---
 
@@ -228,9 +230,12 @@ To bring Node.js validation from an offline research benchmark to a production-i
 
 ## 7. Recommendation on Freezing Node.js Validation
 
-### Final Recommendation: **FREEZE NODE.JS VALIDATION AS COMPLETE**
+### Final Status: **INTEGRATED, ADVISORY, UNVALIDATED**
 
-It is recommended that Node.js validation be **formally frozen in its current state as an independent cross-workload out-of-distribution evaluation benchmark**, with no further Locust traffic generation or model retraining required.
+Node.js validation is **formally classified as Integrated, Advisory, Unvalidated** and frozen in its current state as an independent cross-workload out-of-distribution evaluation benchmark:
+- **Integrated**: Discovered by cluster API, monitored in UI and Grafana dashboard.
+- **Advisory**: Sizing proposals generated offline without mutating Kubernetes resources.
+- **Unvalidated**: Window accuracy is 1/4 (25.0%); recommendations have never been applied in closed-loop control or validated under production concurrency. No further Locust traffic generation or model retraining is scheduled.
 
 #### Scientific Justification:
 1. **The Core Research Hypothesis Has Been Answered:**  

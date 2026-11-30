@@ -179,6 +179,87 @@
 - Full unit test suite: `pytest -q` -> 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
 - Execution time: 168.49s
 
+---
+
+## Phase 6: Documentation Synchronization and Audit Closure
+
+### Implemented & Verified Changes
+1. **Root `README.md` Comprehensive Rewrite**:
+   - Replaced obsolete references to Logistic Regression with the production Random Forest Classifier V2 (16 features, 400 trees, max depth 7).
+   - Synchronized dataset figures to the V2 dataset (37 total runs: 27 train, 10 test).
+   - Sourced and published empirical CFS throttling findings: mean 83.24% of CFS periods throttled under 500m limit, 100% of benchmark runs censored, lower-bound CPU estimation.
+   - Sourced and published Phase 3 deterministic memory safety floors ($1.5\times$ observed max, $\ge 40$ MiB cross-pattern peak window-mean floor) and fail-closed OOM reduction gates.
+   - Sourced and published Phase 4 probability calibration (`CalibratedClassifierCV`), abstention threshold (0.60 threshold yields 82.1% accuracy), memory feature ablation (50.5% importance, accuracy collapses to 38.7% without memory), and end-to-end forecasting evaluation (+2.4% routing overhead, $p = 0.584$).
+   - Sourced and published Phase 5 multi-baseline comparison matrix (V5) with honest provenance labels and trace-only outcome replay metrics.
+   - Synchronized Node.js status: strictly defined as **Integrated, Advisory, Unvalidated** (1/4 canonical evaluation windows correct, memory 17–40 MiB).
+   - Prominently featured the non-negotiable **Advisory-Only** operational constraint (zero Kubernetes resource mutation).
+2. **Reconciled Node.js Closure Report (`nodejs_validation_completion/NODEJS_VALIDATION_CLOSURE_REPORT.md`)**:
+   - Reconciled operational status to **Integrated, Advisory, Unvalidated**.
+   - Confirmed canonical window accuracy at 1 out of 4 (25.0%).
+   - Corrected memory usage figures to 17–40 MiB (reflecting compact Alpine V8 working set).
+3. **Authored `docs/NEEDS_LIVE_CLUSTER.md`**:
+   - Formally documented all four research tasks requiring live cluster access:
+     1. Collection of uncensored 2000m CPU limit benchmarks (`tools/uncensored_collection_plan.md`).
+     2. Concurrent in-cluster Robusta KRR & Kubernetes VPA execution.
+     3. Node.js multi-run benchmark campaign and closed-loop right-sizing evaluation.
+     4. Execution of the 37 live integration tests (`@pytest.mark.integration`).
+4. **Compiled Comprehensive Audit Findings & Resolution Matrix**:
+   - Mapped all 24 independent audit findings to their verified fixes, test outcomes, and repository artifacts.
+
+---
+
+## Master Audit Findings & Resolution Matrix
+
+| Finding ID | Audit Issue Description | Initial Status | Resolution Status | Evidence & Test Verification | Files Affected |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **AUD-01** | Hardcoded machine paths (`/home/janvee/...`) breaking portability | Confirmed | **RESOLVED** (Phase 1) | Dynamic path derivation tested via `pytest`; verified on WSL and Linux | `dataset_schema_v1/tests/test_baseline_comparison.py`, `ui/backend/config.py` |
+| **AUD-02** | Missing pinned Python dependencies | Confirmed | **RESOLVED** (Phase 1) | `requirements.txt` and `ui/backend/requirements.txt` generated and pinned | `requirements.txt`, `ui/backend/requirements.txt` |
+| **AUD-03** | Ad-hoc script tests instead of standard pytest suite | Confirmed | **RESOLVED** (Phase 1) | Converted to real pytest tests with assertion semantics | `test_phase24.py`, `test_mixed_replica_withholding.py`, `pytest.ini` |
+| **AUD-04** | Missing automated continuous integration (CI) workflow | Confirmed | **RESOLVED** (Phase 1) | GitHub Actions workflow executes linting and full unit test suite | `.github/workflows/ci.yml` |
+| **AUD-05** | Lack of explicit dataset lineage checker and inventory | Confirmed | **RESOLVED** (Phase 1) | `check_data_availability.py` verifies 37/37 runs and 148/148 files on disk | `tools/check_data_availability.py`, `docs/DATA_LINEAGE.md` |
+| **AUD-06** | Flawed offline CFS throttling proxy (`cpu > limit`) | Confirmed | **RESOLVED** (Phase 2) | Replaced with true Linux CFS counter ratio `delta_throttled / delta_total` | `right_sizing_engine.py`, `tools/analyze_cfs_censoring.py` |
+| **AUD-07** | CFS censoring unquantified across historical runs | Confirmed | **RESOLVED** (Phase 2) | Evaluated across 60 runs: mean 83.24% periods throttled; 100% runs censored | `cfs_censoring_analysis_v1/`, `tools/analyze_cfs_censoring.py` |
+| **AUD-08** | Contradiction between CFS safety gate and action increase | Confirmed | **RESOLVED** (Phase 2) | Disentangled gate: CFS throttling blocks reduction and tags lower bound | `right_sizing_engine.py` |
+| **AUD-09** | Missing protocol for collecting uncensored benchmark traces | Confirmed | **RESOLVED** (Phase 2) | Authored complete 2000m collection protocol and experiment configuration | `tools/uncensored_collection_plan.md`, `experiment_kit/uncensored_experiment_config.json` |
+| **AUD-10** | Unsafe memory reduction floor (25 MiB recommendation on PHP-Apache) | Confirmed | **RESOLVED** (Phase 3) | Enforced 1.5x observed max headroom and cross-pattern 40 MiB mean floor | `right_sizing_engine.py`, `tests/test_phase3_memory_safety.py` |
+| **AUD-11** | Missing minimum observation sample window for memory sizing | Confirmed | **RESOLVED** (Phase 3) | Enforced `MIN_SAMPLES_FOR_MEM_REDUCE = 20` (5m at 15s cadence) | `right_sizing_engine.py`, `tests/test_phase3_memory_safety.py` |
+| **AUD-12** | OOM terminations and container crash loops ignored during sizing | Confirmed | **RESOLVED** (Phase 3) | Fail-closed gate: `OOMKilled`, `Error`, or restarts $> 0$ strictly block reduction | `right_sizing_engine.py`, `tests/test_phase3_memory_safety.py` |
+| **AUD-13** | Duplicate `model_registry_for` implementation in forecasting | Confirmed | **RESOLVED** (Phase 4) | Removed redundant definition; single unified registry retained | `forecasting_models.py` |
+| **AUD-14** | Hardcoded seasonal period in time-series forecasting models | Confirmed | **RESOLVED** (Phase 4) | Added configurable `seasonal_period` parameter and CLI argument | `forecasting_models.py`, `forecast_workload.py` |
+| **AUD-15** | Run-level classification accuracy and confidence intervals missing | Confirmed | **RESOLVED** (Phase 4) | Evaluated 10 test runs: 70.0% accuracy; bootstrap 95% CI: [40.0%, 100.0%] | `tools/calibrate_classifier.py`, `classifier_output_v2_repro/` |
+| **AUD-16** | Uncalibrated classification probabilities and lack of abstention | Confirmed | **RESOLVED** (Phase 4) | Implemented `CalibratedClassifierCV`; abstention at 0.60 yields 82.1% accuracy | `tools/calibrate_classifier.py`, `classifier_output_v2_repro/` |
+| **AUD-17** | Unexplained classification performance under flattened CPU peaks | Confirmed | **RESOLVED** (Phase 4) | Feature ablation: memory carried 50.5% importance due to CPU CFS censoring | `tools/memory_feature_ablation.py`, `classifier_ablation_output_v1/` |
+| **AUD-18** | End-to-end forecasting evaluation under predicted routing missing | Confirmed | **RESOLVED** (Phase 4) | Evaluated: predicted-routed MAE 65.99 mc vs oracle 64.42 mc (+2.4% overhead) | `tools/evaluate_e2e_forecasting.py`, `forecast_output_v3/` |
+| **AUD-19** | Misleading baseline comparison labels (KRR offline estimate) | Confirmed | **RESOLVED** (Phase 5) | Labeled as "KRR-inspired offline estimate" with explicit lookback discrepancies | `compare_right_sizing_baselines.py`, `baseline_comparison_output_v5/` |
+| **AUD-20** | VPA presented as concurrent active benchmark baseline | Confirmed | **RESOLVED** (Phase 5) | Labeled as "Historical idle snapshot, not concurrent" (14-day idle checkpoint) | `compare_right_sizing_baselines.py`, `baseline_comparison_output_v5/` |
+| **AUD-21** | Audit claim that KRR and VPA report files were missing from disk | Refuted | **REFUTED & VERIFIED** (Phase 5) | Physical file inspection confirmed presence: `krr` (1.75KB), `vpa` (2.42KB) | `reports/krr/krr-php-apache-summary.json`, `reports/vpa/php-apache-vpa.json` |
+| **AUD-22** | Baseline comparison outcome replay metrics missing | Confirmed | **RESOLVED** (Phase 5) | Replayed traces: Static (2.98% throttle), K8sight (0%), KRR (0%), VPA (0%) | `compare_right_sizing_baselines.py`, `baseline_comparison_output_v5/` |
+| **AUD-23** | Root `README.md` out of sync with production V2 pipeline | Confirmed | **RESOLVED** (Phase 6) | Completely rewritten: RF V2, 37 runs, CFS findings, memory floors, V5 matrix | `README.md` |
+| **AUD-24** | Inconsistent Node.js validation claims and unverified closure | Confirmed | **RESOLVED** (Phase 6) | Reconciled status: Integrated, advisory, unvalidated (1/4 accuracy, 17-40 MiB) | `nodejs_validation_completion/NODEJS_VALIDATION_CLOSURE_REPORT.md` |
+
+---
+
+## Git Commit Lineage (`audit-fixes` branch)
+
+```
+* 47523cd Phase 5: Baseline comparison honesty and trace-only outcome replay
+* f8e0b0c Phase 4: Classifier validity, calibration, memory ablation, and end-to-end forecasting evaluation
+* 246d32b Phase 3: Memory safety headroom floor and fail-closed reduction gates
+* d50183a Phase 2: Linux CFS quota throttling and CPU censoring corrections
+* a21510f Phase 1: Portability, reproducibility, pytest improvements, and data lineage audit
+* 3565b95 (Base audited commit) Complete K8sight monitoring, ML and resource optimization updates
+```
+
+---
+
+## Final Verification Summary
+- **Target Branch**: `audit-fixes` (isolated local branch; zero commits pushed to remote repository).
+- **Advisory Protocol**: 100% preserved. Zero mutating operations against Kubernetes resources.
+- **Result Artifacts**: Historical directories preserved intact (`classifier_output_v2`, `forecast_output_v2`, `right_sizing_output_v2`, `baseline_comparison_output_v4`, `run_records`, `dataset_schema_v1`).
+- **Test Suite Results**:
+  - `pytest -q`: **391 passed**, 37 deselected (integration), 41 subtests passed, **0 failures**.
+
+
 
 
 
