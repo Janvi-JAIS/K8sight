@@ -1,53 +1,174 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { GRAFANA_DASHBOARD_URL, GRAFANA_URL } from "../services/api";
-import { GrafanaIcon, ExternalLinkIcon, RefreshIcon } from "../components/Icons";
-
-function getEmbedUrl(rawUrl) {
-  if (!rawUrl) return "";
-  try {
-    const url = new URL(rawUrl, window.location.origin);
-    if (!url.searchParams.has("kiosk")) {
-      url.searchParams.set("kiosk", "1");
-    }
-    return url.toString();
-  } catch {
-    if (rawUrl.includes("kiosk")) return rawUrl;
-    return `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}kiosk=1`;
-  }
-}
+import { useWorkload } from "../context/WorkloadContext";
+import { GRAFANA_URL } from "../services/api";
+import { GrafanaIcon, ExternalLinkIcon, RefreshIcon, ShieldAlertIcon } from "../components/Icons";
 
 export default function GrafanaPage() {
   const [frameState, setFrameState] = useState("loading");
   const [retry, setRetry] = useState(0);
 
-  const configured = Boolean(GRAFANA_DASHBOARD_URL || GRAFANA_URL);
-  const source = GRAFANA_DASHBOARD_URL || GRAFANA_URL;
-  const embedUrl = useMemo(() => getEmbedUrl(source), [source]);
+  const {
+    selectedNamespace,
+    selectedDeploymentName,
+    selectedContainer,
+    availableContainers,
+    isReferenceWorkload,
+    selectedWorkload,
+    discovery,
+    switchToWorkload,
+    selectedWorkloadKey,
+  } = useWorkload();
 
+  // Resolve actual pods for the selected namespace and deployment from K8sight cluster discovery API
+  const activePods = useMemo(() => {
+    // 1. Check selectedWorkload
+    if (
+      selectedWorkload?.name === selectedDeploymentName &&
+      (selectedWorkload?.namespace === selectedNamespace || !selectedWorkload?.namespace) &&
+      Array.isArray(selectedWorkload?.pods) &&
+      selectedWorkload.pods.length > 0
+    ) {
+      return selectedWorkload.pods
+        .map((p) => p?.name || (typeof p === "string" ? p : null))
+        .filter(Boolean);
+    }
+    // 2. Check application_candidates in discovery
+    if (Array.isArray(discovery?.application_candidates)) {
+      const cand = discovery.application_candidates.find(
+        (c) => c.namespace === selectedNamespace && c.name === selectedDeploymentName
+      );
+      if (Array.isArray(cand?.pods) && cand.pods.length > 0) {
+        return cand.pods
+          .map((p) => p?.name || (typeof p === "string" ? p : null))
+          .filter(Boolean);
+      }
+    }
+    // 3. Check namespaces in discovery
+    if (Array.isArray(discovery?.namespaces)) {
+      const targetNs = discovery.namespaces.find((n) => n.name === selectedNamespace);
+      const targetDep = targetNs?.deployments?.find((d) => d.name === selectedDeploymentName);
+      if (Array.isArray(targetDep?.pods) && targetDep.pods.length > 0) {
+        return targetDep.pods
+          .map((p) => p?.name || (typeof p === "string" ? p : null))
+          .filter(Boolean);
+      }
+    }
+    return [];
+  }, [selectedWorkload, discovery, selectedNamespace, selectedDeploymentName]);
+
+  const activeContainer = useMemo(() => {
+    if (selectedContainer) return selectedContainer;
+    if (availableContainers.length === 1) return availableContainers[0];
+    if (Array.isArray(selectedWorkload?.containers) && selectedWorkload.containers.length === 1) {
+      return selectedWorkload.containers[0]?.name || "All";
+    }
+    if (Array.isArray(discovery?.application_candidates)) {
+      const cand = discovery.application_candidates.find(
+        (c) => c.namespace === selectedNamespace && c.name === selectedDeploymentName
+      );
+      if (Array.isArray(cand?.containers) && cand.containers.length === 1) {
+        return cand.containers[0]?.name || "All";
+      }
+    }
+    return availableContainers[0] || "All";
+  }, [selectedContainer, availableContainers, selectedWorkload, discovery, selectedNamespace, selectedDeploymentName]);
+
+  const baseDashboardUrl = `${GRAFANA_URL}/d/k8sight-universal/k8sight-universal-workload-monitoring`;
+
+  // Construct direct URL (standalone browser tab) with active workload variables
+  const directUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("orgId", "1");
+    params.set("from", "now-15m");
+    params.set("to", "now");
+    params.set("var-namespace", selectedNamespace || "default");
+    params.set("var-deployment", selectedDeploymentName || "php-apache");
+    if (activePods.length === 0) {
+      params.set("var-pod", "All");
+    } else if (activePods.length === 1) {
+      params.set("var-pod", activePods[0]);
+    } else {
+      // Support multiple pods / replicas dynamically
+      for (const podName of activePods) {
+        params.append("var-pod", podName);
+      }
+    }
+    params.set("var-container", activeContainer);
+    return `${baseDashboardUrl}?${params.toString()}`;
+  }, [baseDashboardUrl, selectedNamespace, selectedDeploymentName, activePods, activeContainer]);
+
+  // Construct embedded iframe URL with kiosk=1
+  const embedUrl = useMemo(() => `${directUrl}&kiosk=1`, [directUrl]);
+
+  // When selection changes, reset frameState to loading
   useEffect(() => {
-    if (!configured) return undefined;
     setFrameState("loading");
     const timer = window.setTimeout(
       () => setFrameState((state) => (state === "loading" ? "blocked" : state)),
-      9000
+      12000
     );
     return () => window.clearTimeout(timer);
-  }, [configured, embedUrl, retry]);
+  }, [embedUrl, retry]);
 
   return (
     <div className="grafana-page">
       {/* Page Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h2 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text-main)" }}>
-            Grafana Telemetry Dashboard
-          </h2>
-          <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-            Live cluster telemetry, container CPU utilization, memory footprints, and Locust requests.
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span className={`badge ${isReferenceWorkload ? "badge-success" : "badge-primary"}`}>
+              {isReferenceWorkload ? "Reference Workload" : "Candidate Workload"}
+            </span>
+            <h2 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text-main)", margin: 0 }}>
+              Universal Telemetry Dashboard
+            </h2>
+          </div>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
+            Live Prometheus telemetry mapped dynamically to <strong>{selectedDeploymentName}</strong> (namespace: <code>{selectedNamespace}</code>, container: <code>{activeContainer}</code>, pods: <code>{activePods.length > 0 ? activePods.join(", ") : "All"}</code>).
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          {/* Quick Workload Switcher */}
+          {switchToWorkload && (
+            <div style={{ display: "inline-flex", background: "var(--bg-subtle, #1e293b)", padding: "3px", borderRadius: "8px", border: "1px solid var(--border-subtle, #334155)" }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${selectedWorkloadKey === "php-apache" ? "btn-primary" : "btn-ghost"}`}
+                style={{
+                  fontSize: "12px",
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: selectedWorkloadKey === "php-apache" ? "var(--primary, #3b82f6)" : "transparent",
+                  color: selectedWorkloadKey === "php-apache" ? "#ffffff" : "var(--text-muted, #94a3b8)",
+                  cursor: "pointer",
+                  fontWeight: selectedWorkloadKey === "php-apache" ? "600" : "400"
+                }}
+                onClick={() => switchToWorkload("php-apache")}
+              >
+                PHP-Apache (default)
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${selectedWorkloadKey === "node-app" ? "btn-primary" : "btn-ghost"}`}
+                style={{
+                  fontSize: "12px",
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: selectedWorkloadKey === "node-app" ? "var(--primary, #3b82f6)" : "transparent",
+                  color: selectedWorkloadKey === "node-app" ? "#ffffff" : "var(--text-muted, #94a3b8)",
+                  cursor: "pointer",
+                  fontWeight: selectedWorkloadKey === "node-app" ? "600" : "400"
+                }}
+                onClick={() => switchToWorkload("node-app")}
+              >
+                Node.js (validation)
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             className="btn btn-secondary"
@@ -58,7 +179,7 @@ export default function GrafanaPage() {
           </button>
 
           <a
-            href={source}
+            href={directUrl}
             target="_blank"
             rel="noreferrer"
             className="btn btn-primary"
@@ -78,7 +199,9 @@ export default function GrafanaPage() {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          background: "var(--bg-subtle)"
+          background: "var(--bg-subtle)",
+          flexWrap: "wrap",
+          gap: "8px"
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <span
@@ -90,7 +213,7 @@ export default function GrafanaPage() {
             />
             <span style={{ fontSize: "13px", fontWeight: "500", color: "var(--text-main)" }}>
               {frameState === "loaded"
-                ? "Grafana Active (Port 3000)"
+                ? "Universal Dashboard Connected (Port 3000)"
                 : frameState === "blocked"
                 ? "Connection Unavailable (Port 3000)"
                 : "Connecting to Grafana Service..."}
@@ -98,15 +221,15 @@ export default function GrafanaPage() {
           </div>
 
           <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-            http://localhost:3000/d/eg27bfdp9rrb4d/k8sight-monioring
+            UID: k8sight-universal | Workload: {selectedNamespace}/{selectedDeploymentName}
           </span>
         </div>
 
         {/* Iframe Viewport */}
-        <div style={{ position: "relative", width: "100%", height: "calc(100vh - 220px)", minHeight: "650px", background: "#0b0f19" }}>
+        <div style={{ position: "relative", width: "100%", height: "calc(100vh - 220px)", minHeight: "680px", background: "#0b0f19" }}>
           <iframe
             key={`${embedUrl}-${retry}`}
-            title="Grafana Telemetry View"
+            title="Grafana Universal Telemetry View"
             src={embedUrl}
             style={{ width: "100%", height: "100%", border: "none" }}
             loading="lazy"
@@ -144,7 +267,7 @@ export default function GrafanaPage() {
                   Retry Connection
                 </button>
                 <a
-                  href={source}
+                  href={directUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-primary"

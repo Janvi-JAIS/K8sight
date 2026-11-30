@@ -227,7 +227,7 @@ class TaskARegressionTests(unittest.TestCase):
         apply_run_context(manifest, rows, {"workload": {}, "environment": {}}, [])
 
         self.assertEqual(rows[0]["sample_phase"], "post_shutdown")
-        self.assertEqual(rows[0]["cpu_rate_window_status"], "unknown")
+        self.assertEqual(rows[0]["cpu_rate_window_status"], "not_applicable")
         self.assertEqual(rows[1]["sample_phase"], "cooldown")
         self.assertNotEqual(rows[1]["cpu_rate_window_status"], "fully_within_active")
 

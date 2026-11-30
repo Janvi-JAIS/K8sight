@@ -1,0 +1,11 @@
+run_id,partition,pattern,total_windows,correct_windows,accuracy
+increasing-low-r3-seed20261021-20261018-day5-04,V1_held_out,increasing,9,9,1.0
+increasing-low-r9-seed2026110215-day7-10,Day7_unseen,increasing,9,3,0.3333333333333333
+periodic-low-r4-seed20261017-20261018-day5-08,V1_held_out,periodic,10,9,0.9
+periodic-low-r8-seed2026110219-day7-14,Day7_unseen,periodic,9,6,0.6666666666666666
+random_spike-low-r4-seed20261017-20261018-day5-14,V1_held_out,random_spike,9,1,0.1111111111111111
+random_spike-low-r8-seed2026110227-day7-22,Day7_unseen,random_spike,9,8,0.8888888888888888
+spike-low-r4-seed20261017-20261018-day5-11,V1_held_out,spike,10,9,0.9
+spike-low-r8-seed2026110223-day7-18,Day7_unseen,spike,9,9,1.0
+stable-low-r10-seed2026110210-day7-05,Day7_unseen,stable,9,9,1.0
+stable-low-r4-seed20261019-day5-02,V1_held_out,stable,10,5,0.5

@@ -1,0 +1,47 @@
+{
+  "evaluation_type": "zero_shot_cross_workload",
+  "model_evaluated": "classifier_output_v2/workload_classifier.joblib",
+  "model_candidate_id": "RandomForest_n400_d7_leaf1_all_16",
+  "evaluated_workload": "validation/node-app",
+  "total_evaluated_runs": 3,
+  "total_evaluated_windows": 4,
+  "correct_predictions": 1,
+  "incorrect_predictions": 3,
+  "exploratory_accuracy": 0.25,
+  "balanced_accuracy": 0.16666666666666666,
+  "sample_size_note": "Exploratory evaluation only. Only 4 active windows available across 3 canonical 120s Node.js runs. Preliminary safety runs (spike-safety8u, random-spike-safety8u) strictly quarantined.",
+  "per_run_breakdown": [
+    {
+      "run_id": "node-stable-low-r1-2026111401",
+      "window_id": "node-stable-low-r1-2026111401_w1",
+      "true_label": "stable",
+      "predicted_label": "increasing",
+      "confidence": 0.9205,
+      "correct": false
+    },
+    {
+      "run_id": "node-increasing-low-r1-20261114",
+      "window_id": "node-increasing-low-r1-20261114_w1",
+      "true_label": "increasing",
+      "predicted_label": "spike",
+      "confidence": 0.5011,
+      "correct": false
+    },
+    {
+      "run_id": "node-increasing-low-r1-20261114",
+      "window_id": "node-increasing-low-r1-20261114_w2",
+      "true_label": "increasing",
+      "predicted_label": "increasing",
+      "confidence": 0.5128,
+      "correct": true
+    },
+    {
+      "run_id": "node-periodic-low-r1-20261115",
+      "window_id": "node-periodic-low-r1-20261115_w1",
+      "true_label": "periodic",
+      "predicted_label": "increasing",
+      "confidence": 0.5872,
+      "correct": false
+    }
+  ]
+}

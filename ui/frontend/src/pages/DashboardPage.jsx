@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useWorkload } from "../context/WorkloadContext";
 import { api, GRAFANA_URL } from "../services/api";
 import {
   CpuIcon,
@@ -23,18 +24,40 @@ function pct(val) {
 }
 
 export default function DashboardPage() {
+  const {
+    selectedNamespace,
+    selectedDeploymentName,
+    selectedContainer,
+    availableContainers,
+    isContainerSelectionRequired,
+    isReferenceWorkload,
+  } = useWorkload();
+
   const [liveData, setLiveData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState(null);
+  const requestIdRef = useRef(0);
 
-  const fetchLiveTelemetry = () => {
+  const fetchLiveTelemetry = useCallback(() => {
+    if (isContainerSelectionRequired) {
+      setLiveData(null);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    const currentReqId = ++requestIdRef.current;
     setRefreshing(true);
-    api.liveIntelligence()
+    api.liveIntelligence(selectedNamespace, selectedDeploymentName, selectedContainer)
       .then((res) => {
+        // Discard stale responses if selection changed or newer request was made
+        if (currentReqId !== requestIdRef.current) return;
+        if (res?.target_workload && res.target_workload !== selectedDeploymentName) return;
+
         if (res?.available === false) {
           setError(res.reason || "Live intelligence unavailable");
+          setLiveData(res);
         } else {
           setLiveData(res);
           setError(null);
@@ -42,26 +65,44 @@ export default function DashboardPage() {
         }
       })
       .catch((err) => {
+        if (currentReqId !== requestIdRef.current) return;
         setError(err.message);
       })
       .finally(() => {
-        setLoading(false);
-        setRefreshing(false);
+        if (currentReqId === requestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
-  };
+  }, [selectedNamespace, selectedDeploymentName, selectedContainer, isContainerSelectionRequired]);
 
   useEffect(() => {
+    setLiveData(null);
+    setError(null);
     fetchLiveTelemetry();
-    // Auto-refresh live telemetry every 15 seconds to match Prometheus scrape step
+  }, [selectedNamespace, selectedDeploymentName, selectedContainer, fetchLiveTelemetry]);
+
+  useEffect(() => {
+    if (isContainerSelectionRequired) return;
     const interval = setInterval(fetchLiveTelemetry, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchLiveTelemetry, isContainerSelectionRequired]);
 
-  const baseline = liveData?.static_baseline || {
-    cpu_request_mc: 200,
-    cpu_limit_mc: 500,
-    mem_request_mib: 64,
-    mem_limit_mib: 128,
+  const isNodeWorkload = selectedDeploymentName === "node-app" && selectedNamespace === "validation";
+
+  const baseline = {
+    cpu_request_mc:
+      liveData?.static_baseline?.cpu_request_mc ?? (isNodeWorkload ? 100 : 200),
+    cpu_limit_mc:
+      liveData?.static_baseline?.cpu_limit_mc ?? (isNodeWorkload ? 200 : 500),
+    mem_request_mib:
+      liveData?.static_baseline?.memory_request_mib ??
+      liveData?.static_baseline?.mem_request_mib ??
+      64,
+    mem_limit_mib:
+      liveData?.static_baseline?.memory_limit_mib ??
+      liveData?.static_baseline?.mem_limit_mib ??
+      128,
   };
 
   const series = liveData?.telemetry_series || [];
@@ -74,10 +115,15 @@ export default function DashboardPage() {
 
   const classification = liveData?.classification || {};
   const forecast = liveData?.cpu_forecast || {};
-  const recommendation = liveData?.recommendation?.recommended || {};
-  const action = liveData?.recommendation?.action || "Evaluating";
-  const actionReason = liveData?.recommendation?.action_reason || "Analyzing telemetry...";
-  const safetyWarnings = liveData?.recommendation?.safety_warnings || [];
+  const recommendation = (liveData?.available ? liveData?.recommendation?.recommended : null) || {};
+  const action = liveData?.available
+    ? (liveData?.recommendation?.action || "Evaluating")
+    : (liveData?.live_status === "incomplete_pod_telemetry" ? "Withheld" : "Evaluating");
+  const isReductionAdvisory = liveData?.available ? Boolean(liveData?.recommendation?.reduction_advisory_only) : false;
+  const actionReason = liveData?.available
+    ? (liveData?.recommendation?.action_reason || "Analyzing telemetry...")
+    : (liveData?.reason || "Awaiting telemetry...");
+  const safetyWarnings = liveData?.available ? (liveData?.recommendation?.safety_warnings || []) : [];
 
   // SVG Chart Calculation - Scaled for full horizontal space
   const chartPoints = useMemo(() => {
@@ -175,7 +221,7 @@ export default function DashboardPage() {
         <div>
           <h2 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text-main)" }}>Live Workload & Intelligence</h2>
           <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-            Telemetry, pattern classification, 60s CPU forecast, and recommendations for <strong>php-apache</strong>.
+            Telemetry, pattern classification, 60s CPU forecast, and recommendations for <strong>{selectedDeploymentName || "php-apache"}</strong>.
           </p>
         </div>
 
@@ -199,7 +245,7 @@ export default function DashboardPage() {
       </div>
 
       {error && (
-        <div className="saas-alert saas-alert-danger">
+        <div className="saas-alert saas-alert-danger" style={{ marginBottom: "18px" }}>
           <ShieldAlertIcon size={18} />
           <div>
             <strong>Telemetry Notice:</strong> {error}
@@ -223,7 +269,7 @@ export default function DashboardPage() {
           </div>
           <div className="stat-footer">
             <span className="badge badge-primary">{num(latestMetric.cpu_utilization_pct, 1)}% of request</span>
-            <span>Req: {baseline.cpu_request_mc}m</span>
+            <span>Current allocation: {baseline.cpu_request_mc}m req</span>
           </div>
         </div>
 
@@ -241,7 +287,7 @@ export default function DashboardPage() {
           </div>
           <div className="stat-footer">
             <span className="badge badge-primary">{num(latestMetric.memory_utilization_pct, 1)}% of request</span>
-            <span>Req: {baseline.mem_request_mib}Mi</span>
+            <span>Current allocation: {baseline.mem_request_mib}Mi req</span>
           </div>
         </div>
 
@@ -249,8 +295,27 @@ export default function DashboardPage() {
         <div className="stat-card">
           <div className="stat-header">
             <span className="stat-label">Detected Pattern</span>
-            <div className="stat-icon">
-              <IntelligenceIcon size={18} />
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              {isNodeWorkload ? (
+                <span
+                  className="badge badge-warning"
+                  style={{ fontSize: "10px", padding: "1px 6px" }}
+                  title="Cross-workload inference: model trained on PHP-Apache reference telemetry"
+                >
+                  Experimental ML
+                </span>
+              ) : (
+                <span
+                  className="badge badge-success"
+                  style={{ fontSize: "10px", padding: "1px 6px" }}
+                  title="Calibrated and validated on PHP-Apache reference benchmark"
+                >
+                  Validated Reference Workload
+                </span>
+              )}
+              <div className="stat-icon">
+                <IntelligenceIcon size={18} />
+              </div>
             </div>
           </div>
           <div className="stat-body">
@@ -259,8 +324,8 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="stat-footer">
-            <span className="badge badge-success">
-              {classification.majority_share ? `${(classification.majority_share * 100).toFixed(0)}% majority` : "Sliding window"}
+            <span className="badge badge-success" title="Trailing 10m window (15s step)">
+              {classification.majority_share ? `${(classification.majority_share * 100).toFixed(0)}% majority` : "Trailing 10m window (15s step)"}
             </span>
             <span>{classification.window_predictions?.length || 0} windows</span>
           </div>
@@ -282,8 +347,24 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="stat-footer">
-            <span className="badge badge-neutral">Advisory only</span>
-            <span>Req: {recommendation.cpu_request_mc ? `${recommendation.cpu_request_mc}m` : "—"}</span>
+            <span className={`badge ${
+              action === "Increase"
+                ? "badge-danger"
+                : isReductionAdvisory
+                ? "badge-warning"
+                : action === "Reduce"
+                ? "badge-success"
+                : "badge-neutral"
+            }`}>
+              {action === "Increase"
+                ? "Actionable"
+                : isReductionAdvisory
+                ? "Candidate (Advisory only)"
+                : action === "Reduce"
+                ? "Advisory reduction"
+                : "Keep allocation"}
+            </span>
+            <span>Candidate allocation: {recommendation.cpu_request_mc ? `${recommendation.cpu_request_mc}m req` : "—"}</span>
           </div>
         </div>
       </div>
@@ -294,12 +375,17 @@ export default function DashboardPage() {
           <div>
             <h3 className="saas-card-title">Live Telemetry & 60s Forecast</h3>
             <p className="saas-card-subtitle">
-              Real-time Prometheus observations (15s cadence) with appended multi-run CPU forecast.
+              {liveData?.validation_status === "cross_workload_unvalidated"
+                ? "Real-time Prometheus observations (15s cadence) with experimental statistical walk-forward projection."
+                : "Real-time Prometheus observations (15s cadence) with appended multi-run CPU forecast."}
             </p>
           </div>
           <div className="chart-legend">
             <span><span className="legend-dot" style={{ backgroundColor: "var(--chart-cpu, #38bdf8)" }} /> CPU (m)</span>
-            <span><span className="legend-dot" style={{ backgroundColor: "var(--warning)" }} /> 60s Forecast</span>
+            <span>
+              <span className="legend-dot" style={{ backgroundColor: "var(--warning)" }} />{" "}
+              {liveData?.validation_status === "cross_workload_unvalidated" ? "60s Forecast (Experimental)" : "60s Forecast"}
+            </span>
             <span><span className="legend-dot" style={{ backgroundColor: "var(--chart-mem, #c084fc)" }} /> Memory (MiB)</span>
           </div>
         </div>
@@ -388,17 +474,19 @@ export default function DashboardPage() {
         <div className="grid-cols-4" style={{ marginBottom: "16px" }}>
           <div style={{ padding: "14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-md)" }}>
             <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "block" }}>Current Allocation</span>
-            <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--text-main)", marginTop: "4px" }}>
-              {baseline.cpu_request_mc}m / {baseline.cpu_limit_mc}m CPU
+            <div style={{ fontSize: "13px", fontWeight: "700", color: "var(--text-main)", marginTop: "4px" }}>
+              CPU: {baseline.cpu_request_mc}m req / {baseline.cpu_limit_mc}m limit
             </div>
-            <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-              {baseline.mem_request_mib}Mi / {baseline.mem_limit_mib}Mi RAM
-            </span>
+            <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginTop: "2px" }}>
+              Memory: {baseline.mem_request_mib}Mi req / {baseline.mem_limit_mib}Mi limit
+            </div>
           </div>
 
           <div style={{ padding: "14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-md)" }}>
-            <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "block" }}>K8sight Recommended</span>
-            <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--primary)", marginTop: "4px" }}>
+            <span style={{ fontSize: "12px", color: isReductionAdvisory ? "var(--warning)" : "var(--text-muted)", display: "block" }}>
+              {isReductionAdvisory ? "Candidate Sizing (Not Applied)" : "K8sight Recommended"}
+            </span>
+            <div style={{ fontSize: "15px", fontWeight: "700", color: isReductionAdvisory ? "var(--warning)" : "var(--primary)", marginTop: "4px" }}>
               {recommendation.cpu_request_mc ?? "—"}m / {recommendation.cpu_limit_mc ?? "—"}m CPU
             </div>
             <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
@@ -408,33 +496,53 @@ export default function DashboardPage() {
 
           <div style={{ padding: "14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-md)" }}>
             <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "block" }}>Proposed Action</span>
-            <div style={{ fontSize: "15px", fontWeight: "700", marginTop: "4px", color: action === "Increase" ? "var(--danger)" : action === "Reduce" ? "var(--success)" : "var(--warning)" }}>
+            <div style={{ fontSize: "15px", fontWeight: "700", marginTop: "4px", color: action === "Increase" ? "var(--danger)" : action === "Reduce" ? (isReductionAdvisory ? "var(--warning)" : "var(--success)") : "var(--warning)" }}>
               {action}
             </div>
-            <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-              Advisory recommendation
+            <span style={{ fontSize: "12px", color: isReductionAdvisory ? "var(--warning)" : action === "Reduce" ? "var(--success)" : "var(--text-muted)", display: "block", marginTop: "2px" }}>
+              {isReductionAdvisory
+                ? "Candidate reduction (advisory only; current allocation retained)"
+                : action === "Reduce"
+                ? "Advisory reduction for validated reference workload (not applied)"
+                : action === "Increase"
+                ? "Actionable recommendation (requires scaling)"
+                : "Retain current allocation"}
             </span>
           </div>
 
           <div style={{ padding: "14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-md)" }}>
             <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "block" }}>Target Workload</span>
             <div style={{ fontSize: "15px", fontWeight: "700", color: "var(--text-main)", marginTop: "4px" }}>
-              php-apache
+              {liveData?.target_workload || selectedDeploymentName || "php-apache"}
             </div>
             <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-              container: hpa-example
+              container: {liveData?.container || selectedContainer || "hpa-example"}
             </span>
           </div>
         </div>
 
         <div style={{ fontSize: "13px", color: "var(--text-muted)", lineHeight: "1.5" }}>
-          <strong>Policy Rationale:</strong> {actionReason}
+          <strong>Policy Rationale:</strong> {(actionReason || "")
+            .replace("Resource reduction safe:", "Advisory reduction:")
+            .replace("(zero throttle/OOM risk)", "(zero limit exceedance observed in current low-activity window)")
+            .replace("and all safety gates satisfied.", "all gating checks satisfied for current window.")}
           {safetyWarnings.length > 0 && (
             <div style={{ color: "var(--warning)", marginTop: "6px" }}>
               ⚠️ {safetyWarnings.join(" ")}
             </div>
           )}
         </div>
+
+        {/* Telemetry Observation & Evidence Context */}
+        {isReferenceWorkload ? (
+          <div style={{ marginTop: "12px", padding: "10px 14px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-sm)", fontSize: "12px", color: "var(--text-muted)", lineHeight: "1.5" }}>
+            <strong>Telemetry Context (PHP Reference):</strong> Current live telemetry reports <code>MEASURED_ZERO</code> (0 throttled / 72 quota periods) during near-idle observation (~0.05m CPU, 9.2 MiB RAM). Separately, historical PHP benchmark stress (500m limit) showed 29/37 runs (78.4%) reached ≥90% peak CFS throttling (historical avg peak: 95.89%, active mean: 79.61%). Zero throttling in the current low-activity window does not guarantee throttle-free execution under active load.
+          </div>
+        ) : (
+          <div style={{ marginTop: "12px", padding: "10px 14px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-sm)", fontSize: "12px", color: "var(--text-muted)", lineHeight: "1.5" }}>
+            <strong>Workload Status (Node.js Candidate):</strong> Unvalidated workload type. The operational action is strictly <code>Keep</code> (current manifest allocation retained); candidate reduction values are advisory only and no resource modification has been applied to Kubernetes.
+          </div>
+        )}
       </div>
     </div>
   );

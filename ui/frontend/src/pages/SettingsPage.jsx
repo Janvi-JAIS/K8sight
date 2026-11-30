@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../services/api";
 import { useTheme } from "../context/ThemeContext";
+import { useWorkload } from "../context/WorkloadContext";
 import {
   SettingsIcon,
   SunIcon,
@@ -12,6 +13,12 @@ import {
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const {
+    selectedNamespace,
+    selectedDeploymentName,
+    selectedContainer,
+    isReferenceWorkload,
+  } = useWorkload();
   const [clusterInfo, setClusterInfo] = useState(null);
   const [systemInfo, setSystemInfo] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -117,33 +124,35 @@ export default function SettingsPage() {
               <ServerIcon size={18} />
               Target Workload Specification
             </h3>
-            <span className="badge badge-success">Live Workload</span>
+            <span className={`badge ${isReferenceWorkload ? "badge-success" : "badge-primary"}`}>
+              {isReferenceWorkload ? "Reference Workload" : "Validation Workload"}
+            </span>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "13px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", paddingBottom: "8px", borderBottom: "1px solid var(--border-subtle)" }}>
               <span className="text-muted">Workload Name</span>
-              <strong>{workload.name}</strong>
+              <strong>{selectedDeploymentName || workload.name}</strong>
             </div>
 
             <div style={{ display: "flex", justifyContent: "space-between", paddingBottom: "8px", borderBottom: "1px solid var(--border-subtle)" }}>
               <span className="text-muted">Target Container</span>
-              <code>hpa-example</code>
+              <code>{selectedContainer || (isReferenceWorkload ? "hpa-example" : "node-server")}</code>
             </div>
 
             <div style={{ display: "flex", justifyContent: "space-between", paddingBottom: "8px", borderBottom: "1px solid var(--border-subtle)" }}>
               <span className="text-muted">Kubernetes Namespace</span>
-              <code>{workload.namespace || "default"}</code>
+              <code>{selectedNamespace || workload.namespace || "default"}</code>
             </div>
 
             <div style={{ display: "flex", justifyContent: "space-between", paddingBottom: "8px", borderBottom: "1px solid var(--border-subtle)" }}>
-              <span className="text-muted">Active Pod</span>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px" }}>{workload.pod_name || "php-apache-85668bb794-z45cl"}</span>
+              <span className="text-muted">Workload Status</span>
+              <span className="badge badge-success">Active & Monitored</span>
             </div>
 
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span className="text-muted">Deployed Resource Limits</span>
-              <span>{workload.cpu_request_mc}m / {workload.cpu_limit_mc}m CPU &bull; {workload.memory_request_mib}Mi / {workload.memory_limit_mib}Mi RAM</span>
+              <span>{isReferenceWorkload ? "200m / 500m CPU • 64Mi / 128Mi RAM" : "100m / 200m CPU • 64Mi / 128Mi RAM"}</span>
             </div>
           </div>
         </div>

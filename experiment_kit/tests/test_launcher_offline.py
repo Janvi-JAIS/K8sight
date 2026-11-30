@@ -44,14 +44,14 @@ class LauncherOfflineTests(unittest.TestCase):
         target_iter = iter(targets)
         cpu_iter = iter(cpu_results)
 
-        def fake_target():
+        def fake_target(*args, **kwargs):
             trace.append("target")
             value = next(target_iter)
             if isinstance(value, Exception):
                 raise value
             return value
 
-        def fake_cpu(*args):
+        def fake_cpu(*args, **kwargs):
             trace.append("cpu")
             value = next(cpu_iter)
             if isinstance(value, Exception):
@@ -108,9 +108,9 @@ class LauncherOfflineTests(unittest.TestCase):
         for observed in (0.201, float("nan")):
             with self.assertRaisesRegex(RuntimeError, "CPU safety gate failed"):
                 enforce_cpu_headroom(observed, "500m")
-        for limit in ("250m", "nan"):
+        for observed, limit in ((0.15, "250m"), (0.0, "nan"), (0.0, "0m"), (0.0, "-100m")):
             with self.assertRaisesRegex(RuntimeError, "CPU safety gate failed"):
-                enforce_cpu_headroom(0.0, limit)
+                enforce_cpu_headroom(observed, limit)
 
     def test_cpu_metric_must_be_fresh_unique_and_labeled_for_target(self):
         labels = {

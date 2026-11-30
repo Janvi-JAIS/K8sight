@@ -12,6 +12,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -26,6 +27,10 @@ TARGET_URL = "http://127.0.0.1:18080"
 PROMETHEUS_URL = "http://127.0.0.1:19091"
 NAMESPACE = "default"
 CONTAINER = "hpa-example"
+DEFAULT_NAMESPACE = "default"
+DEFAULT_CONTAINER = "hpa-example"
+DEFAULT_POD_SELECTOR = "app=php-apache"
+DEFAULT_TARGET_PATH = "/"
 BASELINE_SECONDS = 120
 COOLDOWN_SECONDS = 180
 STEP_SECONDS = 15
@@ -69,6 +74,25 @@ def validate_config(args: argparse.Namespace) -> WorkloadConfig:
     validate_run_id(args.run_id)
     if args.target_url != TARGET_URL:
         raise ValueError(f"target URL must be the port-forward endpoint {TARGET_URL}")
+    custom_params: dict[str, Any] = {}
+    if getattr(args, "custom_spike_users", None) is not None:
+        if args.pattern != "spike":
+            raise ValueError("--custom-spike-users is only supported when --pattern is 'spike'")
+        if args.custom_spike_users <= 0:
+            raise ValueError("--custom-spike-users must be a positive integer")
+        custom_params["spike_users"] = args.custom_spike_users
+    if getattr(args, "custom_random_spike_max", None) is not None:
+        if args.pattern != "random_spike":
+            raise ValueError("--custom-random-spike-max is only supported when --pattern is 'random_spike'")
+        if args.custom_random_spike_max <= 0:
+            raise ValueError("--custom-random-spike-max must be a positive integer")
+        min_users = 4
+        if args.custom_random_spike_max < min_users:
+            raise ValueError(
+                f"--custom-random-spike-max ({args.custom_random_spike_max}) cannot be below "
+                f"the configured minimum ({min_users})"
+            )
+        custom_params["spike_user_range"] = [min_users, args.custom_random_spike_max]
     config = WorkloadConfig(
         run_id=args.run_id,
         pattern=args.pattern,
@@ -77,9 +101,23 @@ def validate_config(args: argparse.Namespace) -> WorkloadConfig:
         random_seed=args.seed,
         duration_seconds=args.duration,
         target_host=TARGET_URL,
+        custom_params=custom_params,
     )
     config.validate()
     return config
+
+
+def validate_target_path(path: str) -> str:
+    if not path or not isinstance(path, str):
+        return DEFAULT_TARGET_PATH
+    path = path.strip()
+    if not path:
+        return DEFAULT_TARGET_PATH
+    if not path.startswith("/"):
+        path = "/" + path
+    if any(c in path for c in " \t\r\n"):
+        raise ValueError(f"Invalid target path: {path!r} contains whitespace or control characters")
+    return path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -91,6 +129,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--duration", type=int, required=True)
     parser.add_argument("--target-url", default=TARGET_URL)
+    parser.add_argument("--namespace", default=DEFAULT_NAMESPACE)
+    parser.add_argument("--container", default=DEFAULT_CONTAINER)
+    parser.add_argument("--pod-selector", default=DEFAULT_POD_SELECTOR)
+    parser.add_argument("--target-path", default=DEFAULT_TARGET_PATH)
+    parser.add_argument("--custom-spike-users", type=int, default=None,
+                        help="Optional override for spike concurrency (e.g. 8 for safety experiment)")
+    parser.add_argument("--custom-random-spike-max", type=int, default=None,
+                        help="Optional override for maximum random-spike concurrency (e.g. 8 for safety experiment)")
     return parser
 
 
@@ -105,21 +151,51 @@ def cpu_limit_millicores(value: str) -> float:
     return float(value) * 1000
 
 
+def calculate_required_headroom(limit_m: float) -> float:
+    """Calculate required CPU headroom based on configured CPU limit.
+
+    Policy:
+    - For limits >= 300m: retain existing 300m headroom requirement exactly.
+    - For limits < 300m: require at least 50% of configured limit as headroom (e.g. 100m for 200m limit).
+    """
+    if not math.isfinite(limit_m) or limit_m <= 0:
+        raise RuntimeError("CPU safety gate failed: CPU limit must be positive and finite")
+    if limit_m >= 300.0:
+        return 300.0
+    return limit_m * 0.5
+
+
 def enforce_cpu_headroom(cpu_cores: float, cpu_limit: str) -> float:
     try:
         limit_m = cpu_limit_millicores(cpu_limit)
     except (TypeError, ValueError, OverflowError) as exc:
         raise RuntimeError("CPU safety gate failed: observed CPU limit is invalid") from exc
-    if (not math.isfinite(limit_m) or limit_m < 300 or not math.isfinite(cpu_cores)
-            or cpu_cores < 0 or cpu_cores * 1000 > limit_m - 300):
-        raise RuntimeError(
-            f"CPU safety gate failed: observed {cpu_cores * 1000:.1f}m against "
-            f"{cpu_limit}; at least 300m headroom is required"
-        )
+    if not math.isfinite(limit_m) or limit_m <= 0:
+        raise RuntimeError(f"CPU safety gate failed: invalid CPU limit '{cpu_limit}'")
+    if not math.isfinite(cpu_cores) or cpu_cores < 0:
+        raise RuntimeError(f"CPU safety gate failed: invalid observed CPU value {cpu_cores}")
+
+    required_headroom_m = calculate_required_headroom(limit_m)
+    observed_m = cpu_cores * 1000.0
+    headroom_m = limit_m - observed_m
+
+    if headroom_m < required_headroom_m:
+        if limit_m >= 300.0:
+            raise RuntimeError(
+                f"CPU safety gate failed: observed {observed_m:.1f}m against "
+                f"{cpu_limit}; at least 300m headroom is required"
+            )
+        else:
+            raise RuntimeError(
+                f"CPU safety gate failed: observed {observed_m:.1f}m against "
+                f"{cpu_limit}; at least {required_headroom_m:.1f}m (50% of limit) headroom is required"
+            )
     return limit_m
 
 
-def command_environment(config: WorkloadConfig, base: dict[str, str] | None = None) -> dict[str, str]:
+def command_environment(config: WorkloadConfig, base: dict[str, str] | None = None,
+                        target_path: str = DEFAULT_TARGET_PATH) -> dict[str, str]:
+    target_path = validate_target_path(target_path)
     env = dict(os.environ if base is None else base)
     env.pop("K8SIGHT_CUSTOM_PARAMS", None)
     env.update({
@@ -130,8 +206,11 @@ def command_environment(config: WorkloadConfig, base: dict[str, str] | None = No
         "K8SIGHT_SEED": str(config.random_seed),
         "K8SIGHT_DURATION": str(config.duration_seconds),
         "K8SIGHT_TARGET_HOST": TARGET_URL,
+        "K8SIGHT_TARGET_PATH": target_path,
         "K8SIGHT_DRY_RUN": "0",
     })
+    if config.custom_params:
+        env["K8SIGHT_CUSTOM_PARAMS"] = json.dumps(config.custom_params, sort_keys=True)
     return env
 
 
@@ -144,7 +223,7 @@ def locust_command(run_dir: Path, config: WorkloadConfig) -> list[str]:
     ]
 
 
-def run_command(command: list[str], timeout: int = 20) -> str:
+def run_command(command: list[str], timeout: int = 90) -> str:
     completed = subprocess.run(
         command, cwd=ROOT, text=True, capture_output=True, timeout=timeout,
         check=False,
@@ -157,23 +236,24 @@ def run_command(command: list[str], timeout: int = 20) -> str:
     return completed.stdout
 
 
-def kubectl_target() -> dict:
+def kubectl_target(namespace: str = DEFAULT_NAMESPACE, selector: str = DEFAULT_POD_SELECTOR,
+                   container: str = DEFAULT_CONTAINER) -> dict:
     raw = run_command([
-        "kubectl", "get", "pods", "-n", NAMESPACE, "-l", "app=php-apache", "-o", "json",
+        "kubectl", "get", "pods", "-n", namespace, "-l", selector, "-o", "json",
     ])
     pods = json.loads(raw).get("items", [])
     candidates = []
     for pod in pods:
         status = pod.get("status", {})
         target_status = next((item for item in status.get("containerStatuses", [])
-                              if item.get("name") == CONTAINER and item.get("ready")), None)
+                              if item.get("name") == container and item.get("ready")), None)
         if status.get("phase") == "Running" and target_status:
             candidates.append((pod, target_status))
     if len(candidates) != 1:
         raise RuntimeError(f"Expected exactly one Ready target Pod; found {len(candidates)}")
     pod, status = candidates[0]
     spec = next((item for item in pod.get("spec", {}).get("containers", [])
-                 if item.get("name") == CONTAINER), None)
+                 if item.get("name") == container), None)
     if spec is None:
         raise RuntimeError("Target container is absent from the Pod specification")
     return {
@@ -185,14 +265,18 @@ def kubectl_target() -> dict:
         "resources": spec.get("resources", {}),
         "image": spec.get("image"),
         "node": pod.get("spec", {}).get("nodeName"),
+        "namespace": namespace,
+        "container": container,
     }
 
 
-def observe_cpu(pod_name: str, container_id: str, pod_uid: str) -> dict:
+def observe_cpu(pod_name: str, container_id: str, pod_uid: str,
+                namespace: str = DEFAULT_NAMESPACE,
+                container: str = DEFAULT_CONTAINER) -> dict:
     requested_epoch = epoch_now()
     selector = (
-        f'container_cpu_usage_seconds_total{{namespace="{NAMESPACE}",'
-        f'pod="{pod_name}",container="{CONTAINER}"}}'
+        f'container_cpu_usage_seconds_total{{namespace="{namespace}",'
+        f'pod="{pod_name}",container="{container}"}}'
     )
     query = urlencode({"query": f"rate({selector}[1m])", "time": requested_epoch})
     with urlopen(f"{PROMETHEUS_URL}/api/v1/query?{query}", timeout=5) as response:
@@ -210,16 +294,17 @@ def observe_cpu(pod_name: str, container_id: str, pod_uid: str) -> dict:
         freshness_document = json.loads(response.read().decode("utf-8"))
     return parse_cpu_observation(
         cpu_document, freshness_document, pod_name, container_id, pod_uid,
-        requested_epoch,
+        requested_epoch, namespace=namespace, container=container,
     )
 
 
 def validate_cpu_series_identity(labels: dict, pod_name: str, container_id: str,
-                                 pod_uid: str) -> None:
+                                 pod_uid: str, namespace: str = DEFAULT_NAMESPACE,
+                                 container: str = DEFAULT_CONTAINER) -> None:
     if not pod_name or not container_id or not pod_uid:
         raise RuntimeError("CPU safety metric cannot be matched without Pod/container identity")
     if any(labels.get(key) != value for key, value in {
-        "namespace": NAMESPACE, "pod": pod_name, "container": CONTAINER,
+        "namespace": namespace, "pod": pod_name, "container": container,
     }.items()):
         raise RuntimeError("CPU safety metric labels do not match the target container")
     runtime_id = container_id.rsplit("://", 1)[-1]
@@ -236,12 +321,14 @@ def validate_cpu_series_identity(labels: dict, pod_name: str, container_id: str,
 
 def parse_cpu_observation(cpu_document: dict, freshness_document: dict,
                           pod_name: str, container_id: str, pod_uid: str,
-                          requested_epoch: int) -> dict:
+                          requested_epoch: int, namespace: str = DEFAULT_NAMESPACE,
+                          container: str = DEFAULT_CONTAINER) -> dict:
     cpu_results = cpu_document.get("data", {}).get("result", [])
     if cpu_document.get("status") != "success" or len(cpu_results) != 1:
         raise RuntimeError("CPU safety metric could not be verified uniquely")
     cpu_series = cpu_results[0]
-    validate_cpu_series_identity(cpu_series.get("metric", {}), pod_name, container_id, pod_uid)
+    validate_cpu_series_identity(cpu_series.get("metric", {}), pod_name, container_id, pod_uid,
+                                 namespace=namespace, container=container)
     cpu_value = cpu_series.get("value", [])
     if len(cpu_value) != 2:
         raise RuntimeError("CPU safety metric returned no usable observation")
@@ -256,7 +343,8 @@ def parse_cpu_observation(cpu_document: dict, freshness_document: dict,
         raise RuntimeError("CPU source-sample timestamps could not be verified uniquely")
     fresh_series = fresh_results[0]
     fresh_labels = fresh_series.get("metric", {})
-    validate_cpu_series_identity(fresh_labels, pod_name, container_id, pod_uid)
+    validate_cpu_series_identity(fresh_labels, pod_name, container_id, pod_uid,
+                                 namespace=namespace, container=container)
     if fresh_labels != cpu_series.get("metric", {}):
         raise RuntimeError("CPU and freshness queries returned different series identities")
     values = fresh_series.get("values", [])
@@ -331,7 +419,10 @@ def record_boundary(boundaries: dict, name: str, epoch: int) -> None:
     boundaries[f"{name}_utc"] = utc_at(epoch)
 
 
-def run_preload_cpu_gate(expected_target: dict, metadata: dict) -> dict:
+def run_preload_cpu_gate(expected_target: dict, metadata: dict,
+                         namespace: str = DEFAULT_NAMESPACE,
+                         selector: str = DEFAULT_POD_SELECTOR,
+                         container: str = DEFAULT_CONTAINER) -> dict:
     """Recheck target identity and CPU headroom immediately before Locust."""
     started_epoch = epoch_now()
     gate = {
@@ -341,26 +432,28 @@ def run_preload_cpu_gate(expected_target: dict, metadata: dict) -> dict:
         "passed": False,
     }
     try:
-        current = kubectl_target()
+        current = kubectl_target(namespace=namespace, selector=selector, container=container)
         verify_same_target(expected_target, current)
         observation = observe_cpu(
-            current["name"], current["container_id"], current["uid"]
+            current["name"], current["container_id"], current["uid"],
+            namespace=namespace, container=container,
         )
         cpu = observation["cpu_cores"]
         limit = current.get("resources", {}).get("limits", {}).get("cpu")
         if limit is None:
             raise RuntimeError("Target Pod CPU limit is missing; refusing to start load")
+        limit_m = cpu_limit_millicores(limit)
+        required_headroom_m = calculate_required_headroom(limit_m)
         gate.update({
             "pod": current["name"],
             "pod_uid": current["uid"],
             "container_id": current["container_id"],
             "cpu_observed_cores": cpu,
             "cpu_limit": limit,
-            "required_headroom_millicores": 300,
+            "required_headroom_millicores": required_headroom_m,
             "sample_observed_at_utc": observation["source_sample_utc"],
             "freshness_evidence": observation,
         })
-        limit_m = cpu_limit_millicores(limit)
         headroom_m = limit_m - cpu * 1000
         if math.isfinite(limit_m) and math.isfinite(headroom_m):
             gate["cpu_limit_millicores"] = limit_m
@@ -395,7 +488,12 @@ def persist_failure(metadata: dict, metadata_path: Path, original_error: Excepti
 
 def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
                    baseline_seconds: int = BASELINE_SECONDS,
-                   cooldown_seconds: int = COOLDOWN_SECONDS) -> int:
+                   cooldown_seconds: int = COOLDOWN_SECONDS,
+                   namespace: str = DEFAULT_NAMESPACE,
+                   container: str = DEFAULT_CONTAINER,
+                   pod_selector: str = DEFAULT_POD_SELECTOR,
+                   target_path: str = DEFAULT_TARGET_PATH) -> int:
+    target_path = validate_target_path(target_path)
     run_dir = runs_dir / config.run_id
     create_run_directory(run_dir)
     metadata_path = run_dir / "experiment_metadata.json"
@@ -411,24 +509,41 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
         "seed": config.random_seed,
         "duration_seconds": config.duration_seconds,
         "target_url": TARGET_URL,
+        "target_path": target_path,
+        "namespace": namespace,
+        "container": container,
+        "pod_selector": pod_selector,
         "generator": str(GENERATOR.relative_to(ROOT)),
         "generator_sha256": None,
         "events": [],
     }
+    if config.custom_params:
+        metadata["custom_params"] = dict(config.custom_params)
+        if "spike_users" in config.custom_params:
+            metadata["spike_users"] = config.custom_params["spike_users"]
+            metadata["training_eligible"] = False
+            metadata["note"] = "Preliminary safety experiment, not the canonical benchmark."
+        if "spike_user_range" in config.custom_params:
+            metadata["spike_user_range"] = list(config.custom_params["spike_user_range"])
+            metadata["training_eligible"] = False
+            metadata["note"] = "Preliminary safety experiment, not the canonical benchmark."
     atomic_json(metadata_path, metadata)
     try:
         if not PYTHON.is_file() or not GENERATOR.is_file():
             raise RuntimeError("Expected project Python or parameterized generator is missing")
         metadata["generator_sha256"] = hashlib.sha256(GENERATOR.read_bytes()).hexdigest()
         atomic_json(metadata_path, metadata)
-        before = kubectl_target()
-        observation = observe_cpu(before["name"], before["container_id"], before["uid"])
+        before = kubectl_target(namespace=namespace, selector=pod_selector, container=container)
+        observation = observe_cpu(before["name"], before["container_id"], before["uid"],
+                                  namespace=namespace, container=container)
         cpu = observation["cpu_cores"]
-        verify_same_target(before, kubectl_target())
+        verify_same_target(before, kubectl_target(namespace=namespace, selector=pod_selector, container=container))
         limits = before["resources"].get("limits", {})
         if limits.get("cpu") is None:
             raise RuntimeError("Target Pod CPU limit is missing; refusing to start load")
-        limit_m = enforce_cpu_headroom(cpu, limits["cpu"])
+        limit_m = cpu_limit_millicores(limits["cpu"])
+        required_headroom_m = calculate_required_headroom(limit_m)
+        enforce_cpu_headroom(cpu, limits["cpu"])
         metadata["cpu_safety_checks"] = [{
             "stage": "preflight_before_baseline",
             "passed": True,
@@ -438,13 +553,13 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
             "cpu_limit": limits["cpu"],
             "cpu_limit_millicores": limit_m,
             "cpu_headroom_millicores": limit_m - cpu * 1000,
-            "required_headroom_millicores": 300,
+            "required_headroom_millicores": required_headroom_m,
         }]
         metadata.update({
             "pod": before,
             "cpu_observation_cores": cpu,
             "cpu_limit_millicores": limit_m,
-            "required_cpu_headroom_millicores": 300,
+            "required_cpu_headroom_millicores": required_headroom_m,
         })
 
         collection_start_epoch = epoch_now()
@@ -460,7 +575,9 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
 
         baseline_end_epoch = epoch_now()
         record_boundary(metadata["boundaries"], "baseline_end", baseline_end_epoch)
-        preload_gate = run_preload_cpu_gate(before, metadata)
+        preload_gate = run_preload_cpu_gate(
+            before, metadata, namespace=namespace, selector=pod_selector, container=container
+        )
         run_start_epoch = epoch_now()
         record_boundary(metadata["boundaries"], "run_start", run_start_epoch)
         metadata["preload_cpu_gate"] = preload_gate
@@ -468,7 +585,7 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
         metadata["events"].append({"event": "locust_started", "observed_at_utc": utc_at(run_start_epoch)})
         atomic_json(metadata_path, metadata)
         exit_code = run_locust(
-            locust_command(run_dir, config), command_environment(config), run_dir,
+            locust_command(run_dir, config), command_environment(config, target_path=target_path), run_dir,
             timeout=config.duration_seconds + 120,
         )
         workload_end_epoch = epoch_now()
@@ -483,7 +600,7 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
         record_boundary(metadata["boundaries"], "cooldown_end", cooldown_end_epoch)
         atomic_json(metadata_path, metadata)
 
-        after = kubectl_target()
+        after = kubectl_target(namespace=namespace, selector=pod_selector, container=container)
         verify_same_target(before, after)
 
         collection_end_epoch = epoch_now()
@@ -491,8 +608,8 @@ def run_experiment(config: WorkloadConfig, *, runs_dir: Path = RUNS_DIR,
         atomic_json(metadata_path, metadata)
         collector_command = [
             str(PYTHON), "-m", "experiment_kit.collector.live_collector",
-            "--prometheus-url", PROMETHEUS_URL, "--namespace", NAMESPACE,
-            "--pod", before["name"], "--container", CONTAINER,
+            "--prometheus-url", PROMETHEUS_URL, "--namespace", namespace,
+            "--pod", before["name"], "--container", container,
             "--start-epoch", str(collection_start_epoch),
             "--end-epoch", str(collection_end_epoch),
             "--step", str(STEP_SECONDS), "--scrape-interval", str(SCRAPE_SECONDS),
@@ -526,7 +643,13 @@ def main() -> int:
         config = validate_config(args)
     except ValueError as exc:
         parser.error(str(exc))
-    return run_experiment(config)
+    return run_experiment(
+        config,
+        namespace=args.namespace,
+        container=args.container,
+        pod_selector=args.pod_selector,
+        target_path=args.target_path,
+    )
 
 
 if __name__ == "__main__":

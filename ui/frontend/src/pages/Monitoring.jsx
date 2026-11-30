@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, GRAFANA_URL } from "../services/api";
+import { useWorkload } from "../context/WorkloadContext";
 import Card from "../components/Card";
 import DataSourceTag from "../components/DataSourceTag";
 import StatusBadge from "../components/StatusBadge";
@@ -10,6 +11,7 @@ function num(value) {
 }
 
 export default function Monitoring() {
+  const { selectedNamespace, selectedDeploymentName } = useWorkload();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [liveMetrics, setLiveMetrics] = useState(null);
@@ -20,8 +22,13 @@ export default function Monitoring() {
     api.monitoring()
       .then(setData)
       .catch((e) => setError(e.message));
+  }, []);
 
-    api.liveMetrics(600, 15)
+  useEffect(() => {
+    setLiveLoading(true);
+    setLiveMetrics(null);
+    setLiveError(null);
+    api.liveMetrics(600, 15, selectedNamespace, selectedDeploymentName)
       .then((res) => {
         if (res?.available === false) {
           setLiveError(res.reason || "Live metrics unavailable");
@@ -31,7 +38,7 @@ export default function Monitoring() {
       })
       .catch((e) => setLiveError(e.message))
       .finally(() => setLiveLoading(false));
-  }, []);
+  }, [selectedNamespace, selectedDeploymentName]);
 
   if (error) {
     return (
@@ -77,7 +84,7 @@ export default function Monitoring() {
     <div className="page">
       <h1>Monitoring</h1>
       <p className="page-subtitle">
-        Prometheus telemetry and historical observations for target workload php-apache.
+        Prometheus telemetry and observations for target workload {selectedDeploymentName || "php-apache"} in namespace {selectedNamespace || "default"}.
       </p>
 
       <Card title="Monitoring Status">
@@ -107,7 +114,7 @@ export default function Monitoring() {
       </Card>
 
       {/* Live Telemetry Card */}
-      <Card title="Live Prometheus Telemetry (php-apache / hpa-example)">
+      <Card title={`Live Prometheus Telemetry (${selectedDeploymentName || "php-apache"} / ${liveMetrics?.container || "all"})`}>
         {liveLoading ? (
           <p className="muted">Fetching live metrics from Prometheus...</p>
         ) : liveError ? (

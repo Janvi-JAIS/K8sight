@@ -1,0 +1,6 @@
+,stable,increasing,periodic,spike,random_spike
+stable,0,1,0,0,0
+increasing,0,1,0,1,0
+periodic,0,1,0,0,0
+spike,0,0,0,0,0
+random_spike,0,0,0,0,0

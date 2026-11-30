@@ -1,0 +1,18 @@
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: node-app-vpa
+  namespace: validation
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: node-app
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy:
+    containerPolicies:
+    - containerName: node-server
+      controlledResources:
+      - cpu
+      - memory

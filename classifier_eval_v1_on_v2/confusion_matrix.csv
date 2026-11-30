@@ -1,0 +1,6 @@
+,pred_stable,pred_increasing,pred_periodic,pred_spike,pred_random_spike
+true_stable,9,2,0,0,8
+true_increasing,0,15,3,0,0
+true_periodic,0,0,11,0,8
+true_spike,0,0,2,11,6
+true_random_spike,1,0,0,1,16

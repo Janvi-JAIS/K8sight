@@ -50,7 +50,7 @@ export default function Overview() {
             <span>{data.kubernetes.node}</span>
             <StatusBadge status={data.kubernetes.status} />
           </div>
-          <DataSourceTag kind="static" />
+          <DataSourceTag kind={data.kubernetes?.source || "static"} />
         </Card>
 
         <Card title="Application">
@@ -58,7 +58,7 @@ export default function Overview() {
             <span>{data.application.name}</span>
             <StatusBadge status={data.application.status} />
           </div>
-          <DataSourceTag kind="static" />
+          <DataSourceTag kind={data.application?.source || "static"} />
         </Card>
 
         <Card title="Monitoring">
@@ -66,7 +66,7 @@ export default function Overview() {
             <span>Prometheus</span>
             <StatusBadge status={data.monitoring.status} />
           </div>
-          <DataSourceTag kind="historical" />
+          <DataSourceTag kind={data.monitoring?.source || "historical"} />
         </Card>
 
         <Card title="Workload Patterns">

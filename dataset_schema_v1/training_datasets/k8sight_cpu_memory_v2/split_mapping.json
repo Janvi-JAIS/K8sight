@@ -1,0 +1,114 @@
+{
+  "dataset_version": "2.0.0",
+  "dataset_name": "k8sight_cpu_memory_v2",
+  "purpose": "cpu_memory_classification",
+  "created_at_utc": "2026-11-03T17:02:09Z",
+  "policy_version": "k8sight-acceptance-policy-v1",
+  "total_runs": 37,
+  "total_feature_windows": 348,
+  "split_policy": "stratified_run_level",
+  "train_runs": {
+    "count": 27,
+    "run_ids": [
+      "increasing-low-r1-seed2026-20261014-day4-01",
+      "increasing-low-r2-seed20261020-20261018-day5-03",
+      "increasing-low-r5-seed2026110211-day7-06",
+      "increasing-low-r6-seed2026110212-day7-07",
+      "increasing-low-r7-seed2026110213-day7-08",
+      "increasing-low-r8-seed2026110214-day7-09",
+      "periodic-low-r1-seed20261014-day4-01",
+      "periodic-low-r2-seed20261015-20261018-day5-06",
+      "periodic-low-r5-seed2026110216-day7-11",
+      "periodic-low-r6-seed2026110217-day7-12",
+      "periodic-low-r7-seed2026110218-day7-13",
+      "random_spike-low-r1-seed20261014-day4-01",
+      "random_spike-low-r2-seed20261015-20261018-day5-12",
+      "random_spike-low-r5-seed2026110224-day7-19",
+      "random_spike-low-r6-seed2026110225-day7-20",
+      "random_spike-low-r7-seed2026110226-day7-21",
+      "spike-low-r1-seed20261014-day4-01",
+      "spike-low-r2-seed20261015-20261018-day5-09",
+      "spike-low-r3-seed20261016-20261018-day5-10-retry01",
+      "spike-low-r5-seed2026110220-day7-15",
+      "spike-low-r6-seed2026110221-day7-16",
+      "spike-low-r7-seed2026110222-day7-17",
+      "stable-low-r3-seed20261018-day5-01-retry01",
+      "stable-low-r6-seed20261102-day7-01",
+      "stable-low-r7-seed2026110207-day7-02",
+      "stable-low-r8-seed2026110208-day7-03",
+      "stable-low-r9-seed2026110209-day7-04"
+    ],
+    "window_count": 255,
+    "class_distribution": {
+      "stable": 50,
+      "increasing": 56,
+      "periodic": 48,
+      "spike": 55,
+      "random_spike": 46
+    }
+  },
+  "test_runs": {
+    "count": 10,
+    "run_ids": [
+      "increasing-low-r3-seed20261021-20261018-day5-04",
+      "increasing-low-r9-seed2026110215-day7-10",
+      "periodic-low-r4-seed20261017-20261018-day5-08",
+      "periodic-low-r8-seed2026110219-day7-14",
+      "random_spike-low-r4-seed20261017-20261018-day5-14",
+      "random_spike-low-r8-seed2026110227-day7-22",
+      "spike-low-r4-seed20261017-20261018-day5-11",
+      "spike-low-r8-seed2026110223-day7-18",
+      "stable-low-r10-seed2026110210-day7-05",
+      "stable-low-r4-seed20261019-day5-02"
+    ],
+    "window_count": 93,
+    "class_distribution": {
+      "stable": 19,
+      "increasing": 18,
+      "periodic": 19,
+      "spike": 19,
+      "random_spike": 18
+    }
+  },
+  "class_distribution_total": {
+    "stable": 69,
+    "increasing": 74,
+    "periodic": 67,
+    "spike": 74,
+    "random_spike": 64
+  },
+  "feature_columns": [
+    "cpu_cv",
+    "cpu_rel_range",
+    "cpu_rel_slope",
+    "cpu_trend_r2",
+    "cpu_half_logratio",
+    "cpu_peak_to_mean",
+    "cpu_skew",
+    "cpu_lag1_autocorr",
+    "cpu_diff_std_rel",
+    "cpu_max_abs_diff_rel",
+    "cpu_zero_crossings",
+    "cpu_lowfreq_power_frac",
+    "cpu_hf_power_frac",
+    "mem_rel_range",
+    "mem_rel_slope",
+    "mem_cpu_corr"
+  ],
+  "feature_units": {
+    "cpu_usage_cores": "cores",
+    "cpu_millicores": "millicores",
+    "memory_working_set_bytes": "bytes",
+    "memory_mib": "MiB"
+  },
+  "window_parameters": {
+    "window_size_samples": 8,
+    "cadence_seconds": 15.0,
+    "window_duration_seconds": 120.0,
+    "stride_samples": 1
+  },
+  "artifacts_sha256": {
+    "feature_windows.csv": "b2b2c0e7fc1273497b75541519d2275fef8112a8189bc9e0c96b52c059a88c1b",
+    "feature_windows.json": "f8e227ab56272d39cfe20bc4e39b9e7fd1e3dab95a12e95d29e99445648619c4"
+  }
+}

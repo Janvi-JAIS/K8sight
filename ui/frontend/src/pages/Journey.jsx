@@ -701,8 +701,8 @@ export default function Journey() {
                       </div>
                     </div>
                     <div className="risk-metrics">
-                      <div><span>Throttle risk</span><strong>{metricPercent(comparison.throttle_risk_fraction_of_samples_over_static_limit)}</strong></div>
-                      <div><span>OOM risk</span><strong>{metricPercent(comparison.oom_risk_fraction_of_samples_over_static_mem_limit)}</strong></div>
+                      <div><span>Limit-exceedance proxy (CPU)</span><strong>{metricPercent(comparison.throttle_risk_fraction_of_samples_over_static_limit)}</strong></div>
+                      <div><span>Limit-exceedance proxy (RAM)</span><strong>{metricPercent(comparison.oom_risk_fraction_of_samples_over_static_mem_limit)}</strong></div>
                       <div><span>Low-utilization waste</span><strong>{metricPercent(comparison.waste_fraction_of_samples_under_20pct_of_static_request)}</strong></div>
                     </div>
                   </>

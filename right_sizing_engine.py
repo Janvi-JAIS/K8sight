@@ -208,6 +208,9 @@ def evaluate_recommendation_action(
     classification: Optional[Dict[str, Any]] = None,
     forecast_failed: bool = False,
     existing_warnings: Optional[List[str]] = None,
+    validation_status: Optional[str] = None,
+    cfs_telemetry: Optional[Dict[str, Any]] = None,
+    require_cfs_for_reduction: bool = False,
 ) -> Dict[str, Any]:
     """
     Evaluates the explicit Reduce / Keep / Increase policy against the given baseline.
@@ -215,8 +218,8 @@ def evaluate_recommendation_action(
     Decision Rules
     --------------
     - Increase:
-        1. Observed CPU throttle risk > 0 (samples > static CPU limit), OR
-        2. Observed memory OOM risk > 0 (samples > static memory limit), OR
+        1. Observed CPU limit-exceedance proxy > 0 (samples > static CPU limit), OR
+        2. Observed memory limit-exceedance proxy > 0 (samples > static memory limit), OR
         3. Recommended CPU request or limit exceeds baseline by >= +10%, OR
         4. Recommended memory request or limit exceeds baseline by >= +10%, OR
         5. Forecast max CPU exceeds baseline CPU limit.
@@ -227,9 +230,10 @@ def evaluate_recommendation_action(
         4. Safety gates must all pass:
            a. Forecasting/classification did not fail.
            b. Sample count >= 12 (at least 3 min of observation at 15s cadence).
-           c. Zero throttle risk (0.0) and zero OOM risk (0.0).
-           d. Classifier confidence (majority_share) >= 0.60.
+           c. Zero observed limit exceedances (0.0 CPU, 0.0 memory).
+           d. Window-vote agreement (majority_share) >= 0.60.
            e. Workload pattern is not volatile (neither 'spike' nor 'random_spike').
+           f. Workload is validated for ML generalization (unvalidated workloads are advisory-only).
     - Keep:
         Current allocation is adequate (changes within deadband -15% to +10%),
         OR candidate reduction held at Keep due to any unsatisfied safety gate.
@@ -267,7 +271,7 @@ def evaluate_recommendation_action(
 
     if throttle_frac > 0:
         cpu_increase_reasons.append(
-            f"Observed CPU throttling on baseline limit ({throttle_frac*100:.1f}% samples over limit)"
+            f"CPU limit-exceedance proxy on baseline limit ({throttle_frac*100:.1f}% samples over limit [throttling proxy])"
         )
     if cpu_req_chg >= INCREASE_THRESHOLD_PCT:
         cpu_increase_reasons.append(
@@ -286,7 +290,7 @@ def evaluate_recommendation_action(
 
     if oom_frac > 0:
         mem_increase_reasons.append(
-            f"Observed OOM risk on baseline memory limit ({oom_frac*100:.1f}% samples over limit)"
+            f"Memory limit-exceedance proxy on baseline memory limit ({oom_frac*100:.1f}% samples over limit [OOM risk proxy])"
         )
     if mem_req_chg >= INCREASE_THRESHOLD_PCT:
         mem_increase_reasons.append(
@@ -326,7 +330,85 @@ def evaluate_recommendation_action(
 
     if throttle_frac > 0:
         allow_cpu_reduce = False
-        cpu_gate_reasons.append("active throttling detected")
+        cpu_gate_reasons.append("active limit exceedance detected (throttling proxy)")
+
+    # Phase 2: Live Linux CFS Quota Throttling Safety Gate
+    if require_cfs_for_reduction:
+        # Strict fail-closed verification: CPU reduction permitted ONLY when all conditions are satisfied:
+        # - cfs_telemetry is a valid dictionary.
+        # - state == "MEASURED_ZERO".
+        # - is_valid is explicitly True.
+        # - throttling_ratio is numeric and finite.
+        # - throttling_ratio is within [0.0, 1.0].
+        # - The telemetry is otherwise structurally valid (clean zero ratio).
+        is_dict = isinstance(cfs_telemetry, dict)
+        cfs_state = cfs_telemetry.get("state") if is_dict else None
+        cfs_valid = cfs_telemetry.get("is_valid") if is_dict else None
+        cfs_ratio = cfs_telemetry.get("throttling_ratio") if is_dict else None
+        cfs_reason = cfs_telemetry.get("reason", "") if is_dict else ""
+
+        ratio_valid = (
+            isinstance(cfs_ratio, (int, float))
+            and not isinstance(cfs_ratio, bool)
+            and math.isfinite(cfs_ratio)
+            and 0.0 <= cfs_ratio <= 1.0
+        )
+
+        if is_dict and cfs_state == "MEASURED_ZERO" and cfs_valid is True and ratio_valid and cfs_ratio == 0.0:
+            # Clean zero throttling verified: permit evaluation of remaining safety gates
+            pass
+        elif is_dict and cfs_state == "MEASURED_THROTTLED" and ratio_valid:
+            allow_cpu_reduce = False
+            cpu_gate_reasons.append(
+                f"active CFS throttling detected ({cfs_ratio*100:.2f}% throttled periods)"
+            )
+            safety_warnings.append(
+                f"Measured CFS throttling ({cfs_ratio*100:.2f}%): CPU reduction prohibited to prevent latency degradation."
+            )
+        elif is_dict and cfs_state in ("TELEMETRY_UNAVAILABLE", "STALE_OR_RESET"):
+            allow_cpu_reduce = False
+            gate_msg = f"CFS throttling telemetry {cfs_state.lower()}: {cfs_reason}" if cfs_reason else f"CFS throttling telemetry {cfs_state.lower()}"
+            cpu_gate_reasons.append(gate_msg)
+            safety_warnings.append(
+                f"CFS telemetry {cfs_state.lower()}: CPU reduction prohibited for safety."
+            )
+        else:
+            # Fail-closed: missing, unknown state, missing is_valid, is_valid=False, malformed dict, NaN, Inf, out-of-range ratio, or invalid field types
+            allow_cpu_reduce = False
+            cpu_gate_reasons.append("CFS throttling telemetry invalid or unavailable (fail-closed)")
+            safety_warnings.append(
+                "CFS telemetry unavailable: CPU reduction prohibited for safety."
+            )
+    elif cfs_telemetry is not None:
+        # Non-strict / offline callers supplying cfs_telemetry optionally
+        is_dict = isinstance(cfs_telemetry, dict)
+        cfs_state = cfs_telemetry.get("state") if is_dict else None
+        cfs_ratio = cfs_telemetry.get("throttling_ratio", 0.0) if is_dict else 0.0
+        cfs_reason = cfs_telemetry.get("reason", "") if is_dict else ""
+        if not (isinstance(cfs_ratio, (int, float)) and not isinstance(cfs_ratio, bool) and math.isfinite(cfs_ratio)):
+            cfs_ratio = 0.0
+
+        if cfs_state == "MEASURED_THROTTLED":
+            allow_cpu_reduce = False
+            cpu_gate_reasons.append(
+                f"active CFS throttling detected ({cfs_ratio*100:.2f}% throttled periods)"
+            )
+            safety_warnings.append(
+                f"Measured CFS throttling ({cfs_ratio*100:.2f}%): CPU reduction prohibited to prevent latency degradation."
+            )
+        elif cfs_state in ("TELEMETRY_UNAVAILABLE", "STALE_OR_RESET"):
+            allow_cpu_reduce = False
+            gate_msg = f"CFS throttling telemetry {cfs_state.lower()}: {cfs_reason}" if cfs_reason else f"CFS throttling telemetry {cfs_state.lower()}"
+            cpu_gate_reasons.append(gate_msg)
+            safety_warnings.append(
+                f"CFS telemetry {cfs_state.lower()}: CPU reduction prohibited for safety."
+            )
+        elif cfs_state == "MEASURED_ZERO":
+            pass
+        else:
+            allow_cpu_reduce = False
+            cpu_gate_reasons.append("CFS throttling telemetry invalid or unknown state")
+            safety_warnings.append("CFS telemetry invalid: CPU reduction prohibited for safety.")
 
     pattern = rec.get("pattern") or (classification.get("predicted_pattern") if classification else None)
     if pattern in VOLATILE_PATTERNS:
@@ -339,9 +421,9 @@ def evaluate_recommendation_action(
     if classification and classification.get("majority_share", 1.0) < MIN_CONFIDENCE_FOR_REDUCE:
         allow_cpu_reduce = False
         conf = classification.get("majority_share", 0.0)
-        cpu_gate_reasons.append(f"classifier confidence ({conf:.2f} < {MIN_CONFIDENCE_FOR_REDUCE:.2f})")
+        cpu_gate_reasons.append(f"window-vote agreement ({conf:.2f} < {MIN_CONFIDENCE_FOR_REDUCE:.2f})")
         safety_warnings.append(
-            f"Classification confidence ({conf:.2f}) below {MIN_CONFIDENCE_FOR_REDUCE:.2f} threshold; CPU reduction inhibited."
+            f"Window-vote agreement ({conf:.2f}) below {MIN_CONFIDENCE_FOR_REDUCE:.2f} threshold; CPU reduction inhibited."
         )
 
     # Memory reduction safety gates
@@ -350,7 +432,19 @@ def evaluate_recommendation_action(
         mem_gate_reasons.append(f"insufficient samples ({len(mem_arr)} < {MIN_SAMPLES_FOR_REDUCE})")
     if oom_frac > 0:
         allow_mem_reduce = False
-        mem_gate_reasons.append("active OOM risk detected")
+        mem_gate_reasons.append("active memory limit exceedance detected (OOM proxy)")
+
+    # CHANGE 1: Unvalidated workload ML restriction (advisory-only candidate reductions)
+    is_unvalidated = (validation_status == "unvalidated_workload_type")
+    if is_unvalidated:
+        if cpu_candidate_reduce:
+            allow_cpu_reduce = False
+            cpu_gate_reasons.append("unvalidated workload ML cannot authorize resource reduction (advisory only)")
+            safety_warnings.append("Unvalidated workload type: candidate CPU reduction is advisory only and not approved for application.")
+        if mem_candidate_reduce:
+            allow_mem_reduce = False
+            mem_gate_reasons.append("unvalidated workload ML cannot authorize resource reduction (advisory only)")
+            safety_warnings.append("Unvalidated workload type: candidate memory reduction is advisory only and not approved for application.")
 
     # Determine per-resource action
     if cpu_needs_increase:
@@ -383,7 +477,7 @@ def evaluate_recommendation_action(
             reasons.append(
                 f"Memory request recommendation ({rec['mem_request_mib']}Mi) is {mem_req_chg:+.1f}% below baseline"
             )
-        action_reason = "Resource reduction safe: " + "; ".join(reasons) + " with zero throttle/OOM risk and all safety gates satisfied."
+        action_reason = "Resource reduction safe: " + "; ".join(reasons) + " with zero observed limit exceedances (zero throttle/OOM risk) and all safety gates satisfied."
     else:
         overall_action = ACTION_KEEP
         if (cpu_candidate_reduce and not allow_cpu_reduce) or (mem_candidate_reduce and not allow_mem_reduce):
@@ -399,12 +493,20 @@ def evaluate_recommendation_action(
                 f"mem req {mem_req_chg:+.1f}%, limit {mem_lim_chg:+.1f}%) remain within deadband ({REDUCE_THRESHOLD_PCT:+.1f}% to +{INCREASE_THRESHOLD_PCT:+.1f}%)."
             )
 
+    reduction_advisory = bool(is_unvalidated and (cpu_candidate_reduce or mem_candidate_reduce))
+
     return {
         "action": overall_action,
         "cpu_action": cpu_action,
         "mem_action": mem_action,
+        "candidate_action": ACTION_REDUCE if (cpu_candidate_reduce or mem_candidate_reduce) and not (cpu_needs_increase or mem_needs_increase) else overall_action,
+        "cpu_candidate_action": ACTION_REDUCE if cpu_candidate_reduce else cpu_action,
+        "mem_candidate_action": ACTION_REDUCE if mem_candidate_reduce else mem_action,
+        "reduction_advisory_only": reduction_advisory,
         "action_reason": action_reason,
         "safety_warnings": safety_warnings,
+        "cpu_gate_reasons": cpu_gate_reasons,
+        "mem_gate_reasons": mem_gate_reasons,
         "cpu_request_change_pct": cpu_req_chg,
         "cpu_limit_change_pct": cpu_lim_chg,
         "mem_request_change_pct": mem_req_chg,
@@ -412,6 +514,7 @@ def evaluate_recommendation_action(
         "throttle_risk_fraction": throttle_frac,
         "oom_risk_fraction": oom_frac,
         "waste_fraction": waste_frac,
+        "cfs_telemetry": cfs_telemetry,
     }
 
 
@@ -423,6 +526,9 @@ def recommend_resources(
     static_baseline: Optional[Dict[str, Any]] = None,
     horizon: int = HORIZON,
     refit_to_recent: bool = True,
+    validation_status: Optional[str] = None,
+    cfs_telemetry: Optional[Dict[str, Any]] = None,
+    require_cfs_for_reduction: bool = False,
 ) -> Dict[str, Any]:
     """
     Dynamic resource recommendation connecting classifier, CPU forecaster, and
@@ -530,17 +636,25 @@ def recommend_resources(
         classification=classification,
         forecast_failed=forecast_failed,
         existing_warnings=safety_warnings,
+        validation_status=validation_status,
+        cfs_telemetry=cfs_telemetry,
+        require_cfs_for_reduction=require_cfs_for_reduction,
     )
 
     rec.update({
         "action": eval_res["action"],
         "cpu_action": eval_res["cpu_action"],
         "mem_action": eval_res["mem_action"],
+        "candidate_action": eval_res["candidate_action"],
+        "cpu_candidate_action": eval_res["cpu_candidate_action"],
+        "mem_candidate_action": eval_res["mem_candidate_action"],
+        "reduction_advisory_only": eval_res["reduction_advisory_only"],
         "action_reason": eval_res["action_reason"],
         "safety_warnings": eval_res["safety_warnings"],
         "baseline": baseline,
         "classification": classification,
         "forecast_used": not forecast_failed,
+        "cfs_telemetry": eval_res.get("cfs_telemetry"),
         "thresholds": {
             "increase_threshold_pct": INCREASE_THRESHOLD_PCT,
             "reduce_threshold_pct": REDUCE_THRESHOLD_PCT,

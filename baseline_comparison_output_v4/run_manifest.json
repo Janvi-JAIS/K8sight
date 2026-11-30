@@ -1,0 +1,36 @@
+{
+  "static_baseline_source": "right_sizing_output_v2/static_baseline.json",
+  "static_baseline_sha256": "ab4e91f9e53c05d2424cd04f78c8ee378d52662deb519b2a95b6529dd709835e",
+  "k8sight_recommendations_source": "right_sizing_output_v2/recommendations.json",
+  "k8sight_recommendations_sha256": "00bdb6223bfa615f4a9932ac52486279b55687eac67d44cad32a6e38b67bc0cf",
+  "split_mapping_file": "/home/janvee/k8sight-locust/dataset_schema_v1/training_datasets/k8sight_cpu_memory_v2/split_mapping.json",
+  "split_mapping_sha256": "c638d49b1a6c2b6fff5f5084907240b328ac614f89885caa19d41977e6ffa209",
+  "krr_report_source": "/home/janvee/k8sight-locust/reports/krr/krr-php-apache-summary.json",
+  "krr_report_sha256": "ea595f19732d805528597ffa00ba3954e13ca65a48bd3295d1504f8cf64b0417",
+  "vpa_report_source": "/home/janvee/k8sight-locust/reports/vpa/php-apache-vpa.json",
+  "vpa_report_sha256": "54bbd7a896a5ab5f774c21d697d12e38201da4d57362d8b3356a041df04f2482",
+  "total_held_out_runs_evaluated": 10,
+  "held_out_test_run_ids": [
+    "increasing-low-r3-seed20261021-20261018-day5-04",
+    "increasing-low-r9-seed2026110215-day7-10",
+    "periodic-low-r4-seed20261017-20261018-day5-08",
+    "periodic-low-r8-seed2026110219-day7-14",
+    "random_spike-low-r4-seed20261017-20261018-day5-14",
+    "random_spike-low-r8-seed2026110227-day7-22",
+    "spike-low-r4-seed20261017-20261018-day5-11",
+    "spike-low-r8-seed2026110223-day7-18",
+    "stable-low-r10-seed2026110210-day7-05",
+    "stable-low-r4-seed20261019-day5-02"
+  ],
+  "evaluation_modes": {
+    "Static Baseline": "deployed_configuration",
+    "K8sight": "forecast_informed_active",
+    "Robusta KRR (Configured Strategy)": "krr_configured_strategy_offline_estimate",
+    "Robusta KRR (Empirical Estimate)": "krr_inspired_empirical_estimate",
+    "Robusta KRR (Historical Scan)": "historical_cold_start_fallback",
+    "Kubernetes VPA": "historical_idle_decay_floor"
+  },
+  "python": "3.14.4",
+  "pandas": "3.0.5",
+  "numpy": "2.5.2"
+}

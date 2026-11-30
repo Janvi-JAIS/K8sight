@@ -1,0 +1,474 @@
+{
+  "id": null,
+  "uid": "k8sight-universal",
+  "title": "K8sight Universal Workload Monitoring",
+  "tags": [
+    "k8sight",
+    "kubernetes",
+    "workload",
+    "universal"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "k8sight-prometheus"
+        },
+        "definition": "label_values(container_cpu_usage_seconds_total, namespace)",
+        "query": {
+          "query": "label_values(container_cpu_usage_seconds_total, namespace)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "label": "Namespace",
+        "current": {
+          "selected": true,
+          "text": "default",
+          "value": "default"
+        }
+      },
+      {
+        "name": "deployment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "k8sight-prometheus"
+        },
+        "definition": "query_result(label_replace(kube_pod_owner{namespace=~\"$namespace\", owner_kind=\"ReplicaSet\", owner_name!~\"(grafana|prometheus|kube-state-metrics|coredns|metrics-server|local-path-provisioner).*\"}, \"deployment\", \"$1\", \"owner_name\", \"(.*)-[a-z0-9]+\") or label_replace(count by (namespace, pod) (container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod!~\"(grafana|prometheus|kube-state-metrics|coredns|metrics-server|local-path-provisioner).*\", container!=\"POD\", container!=\"\"}), \"deployment\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))",
+        "query": {
+          "query": "query_result(label_replace(kube_pod_owner{namespace=~\"$namespace\", owner_kind=\"ReplicaSet\", owner_name!~\"(grafana|prometheus|kube-state-metrics|coredns|metrics-server|local-path-provisioner).*\"}, \"deployment\", \"$1\", \"owner_name\", \"(.*)-[a-z0-9]+\") or label_replace(count by (namespace, pod) (container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod!~\"(grafana|prometheus|kube-state-metrics|coredns|metrics-server|local-path-provisioner).*\", container!=\"POD\", container!=\"\"}), \"deployment\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))",
+          "refId": "StandardVariableQuery"
+        },
+        "regex": "/deployment=\"([^\"]+)\"/",
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "label": "Deployment",
+        "current": {
+          "selected": true,
+          "text": "php-apache",
+          "value": "php-apache"
+        }
+      },
+      {
+        "name": "pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "k8sight-prometheus"
+        },
+        "definition": "query_result(kube_pod_owner{namespace=~\"$namespace\", owner_name=~\"$deployment(-[a-z0-9]+)?\"} or count by (namespace, pod) (container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"$deployment(-[a-z0-9]+)*\", container!=\"POD\", container!=\"\"}))",
+        "query": {
+          "query": "query_result(kube_pod_owner{namespace=~\"$namespace\", owner_name=~\"$deployment(-[a-z0-9]+)?\"} or count by (namespace, pod) (container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"$deployment(-[a-z0-9]+)*\", container!=\"POD\", container!=\"\"}))",
+          "refId": "StandardVariableQuery"
+        },
+        "regex": "/pod=\"([^\"]+)\"/",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "label": "Pod",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "container",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "k8sight-prometheus"
+        },
+        "definition": "label_values(container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"$pod\", container!=\"POD\", container!=\"\"}, container)",
+        "query": {
+          "query": "label_values(container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"$pod\", container!=\"POD\", container!=\"\"}, container)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "label": "Container",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "type": "timeseries",
+      "title": "Container CPU Usage & Allocation (millicores)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "k8sight-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "mcores",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*CPU Request.*"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    4,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#38bdf8",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*CPU Limit.*"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#f87171",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", container!=\"POD\", container!=\"\"}[1m])) by (pod, container) * 1000",
+          "legendFormat": "{{pod}} ({{container}}) - CPU Usage"
+        },
+        {
+          "refId": "B",
+          "expr": "max(kube_pod_container_resource_requests{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", resource=\"cpu\"}) by (pod, container) * 1000",
+          "legendFormat": "{{pod}} ({{container}}) - CPU Request"
+        },
+        {
+          "refId": "C",
+          "expr": "max(kube_pod_container_resource_limits{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", resource=\"cpu\"}) by (pod, container) * 1000",
+          "legendFormat": "{{pod}} ({{container}}) - CPU Limit"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "type": "timeseries",
+      "title": "Container Memory Working Set & Allocation (MiB)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "k8sight-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Memory Request.*"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    4,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#34d399",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Memory Limit.*"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#fbbf24",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(container_memory_working_set_bytes{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", container!=\"POD\", container!=\"\"}) by (pod, container) / 1048576",
+          "legendFormat": "{{pod}} ({{container}}) - Memory Working Set"
+        },
+        {
+          "refId": "B",
+          "expr": "max(kube_pod_container_resource_requests{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", resource=\"memory\"}) by (pod, container) / 1048576",
+          "legendFormat": "{{pod}} ({{container}}) - Memory Request"
+        },
+        {
+          "refId": "C",
+          "expr": "max(kube_pod_container_resource_limits{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", resource=\"memory\"}) by (pod, container) / 1048576",
+          "legendFormat": "{{pod}} ({{container}}) - Memory Limit"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "type": "timeseries",
+      "title": "CFS CPU Throttled Periods Rate (periods/sec)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "k8sight-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "color": {
+              "mode": "palette-classic"
+            },
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(container_cpu_cfs_throttled_periods_total{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", container!=\"POD\", container!=\"\"}[1m])) by (pod, container)",
+          "legendFormat": "{{pod}} ({{container}}) - Throttled Periods/s"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "type": "timeseries",
+      "title": "CFS CPU Throttled Percentage (%)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "k8sight-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "color": {
+              "fixedColor": "#ef4444",
+              "mode": "fixed"
+            },
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(container_cpu_cfs_throttled_periods_total{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", container!=\"POD\", container!=\"\"}[1m])) by (pod, container) / sum(rate(container_cpu_cfs_periods_total{namespace=~\"$namespace\", pod=~\"$pod\", container=~\"$container\", container!=\"POD\", container!=\"\"}[1m])) by (pod, container)) * 100",
+          "legendFormat": "{{pod}} ({{container}}) - Throttled %"
+        }
+      ]
+    }
+  ]
+}

@@ -41,6 +41,25 @@ class WorkloadConfig:
             raise ValueError("replicate must be >= 1")
         if self.duration_seconds <= 0:
             raise ValueError("duration_seconds must be > 0")
+        if "spike_users" in self.custom_params:
+            if self.pattern != "spike":
+                raise ValueError("spike_users in custom_params is only valid for 'spike' pattern")
+            spike_u = self.custom_params["spike_users"]
+            if not isinstance(spike_u, int) or isinstance(spike_u, bool) or spike_u <= 0:
+                raise ValueError("spike_users in custom_params must be a positive integer")
+        if "spike_user_range" in self.custom_params:
+            if self.pattern != "random_spike":
+                raise ValueError("spike_user_range in custom_params is only valid for 'random_spike' pattern")
+            rng = self.custom_params["spike_user_range"]
+            if not isinstance(rng, (list, tuple)) or len(rng) != 2:
+                raise ValueError("spike_user_range in custom_params must be a 2-element tuple or list")
+            min_u, max_u = rng
+            if not isinstance(min_u, int) or isinstance(min_u, bool) or min_u <= 0:
+                raise ValueError("minimum spike_user_range must be a positive integer")
+            if not isinstance(max_u, int) or isinstance(max_u, bool) or max_u <= 0:
+                raise ValueError("maximum spike_user_range must be a positive integer")
+            if max_u < min_u:
+                raise ValueError(f"maximum spike users ({max_u}) cannot be below minimum ({min_u})")
 
     def get_resolved_parameters(self) -> Dict[str, Any]:
         """Resolves default parameters based on pattern and load_level, applying any custom overrides."""
@@ -72,6 +91,8 @@ class WorkloadConfig:
         elif self.pattern == "spike":
             params["baseline_users"] = 2 if lvl == "low" else 4
             params["spike_users"] = 15 if lvl == "low" else 30
+            if "spike_users" in self.custom_params:
+                params["spike_users"] = int(self.custom_params["spike_users"])
             params["spawn_rate"] = 20
             # Keep the spike inside the run; use up to 120 seconds.
             spike_duration = min(120, max(1, self.duration_seconds // 3))
@@ -89,12 +110,16 @@ class WorkloadConfig:
         elif self.pattern == "random_spike":
             params["baseline_users"] = 2 if lvl == "low" else 4
             params["spike_user_range"] = (8, 16) if lvl == "low" else (16, 32)
+            if "spike_user_range" in self.custom_params:
+                params["spike_user_range"] = tuple(self.custom_params["spike_user_range"])
             params["check_interval"] = 15
             params["spike_chance"] = 0.20
             params["spawn_rate"] = 15
 
         # Apply any explicit user overrides
         params.update(self.custom_params)
+        if "spike_user_range" in params:
+            params["spike_user_range"] = tuple(params["spike_user_range"])
         return params
 
     def compute_schedule_hash(self) -> str:

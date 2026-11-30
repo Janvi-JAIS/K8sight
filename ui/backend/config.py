@@ -12,25 +12,40 @@ import os
 # Override with:  DATA_DIR=/path/to/k8sight-locust python main.py
 DATA_DIR = Path(os.environ.get("K8SIGHT_DATA_DIR", str(Path.home() / "k8sight-locust")))
 
+# Multi-run benchmark observation dataset (used for telemetry readers & monitoring series)
 DATASET_CSV = DATA_DIR / "combined_all_patterns_ml.csv"
+
+# V2 Group-aware feature-window dataset (37 runs, 348 windows: 255 train, 93 test)
+DATASET_V2_DIR = DATA_DIR / "dataset_schema_v1" / "training_datasets" / "k8sight_cpu_memory_v2"
+FEATURE_WINDOWS_CSV = DATASET_V2_DIR / "feature_windows.csv"
+FEATURE_WINDOWS_JSON = DATASET_V2_DIR / "feature_windows.json"
+SPLIT_MAPPING_JSON = DATASET_V2_DIR / "split_mapping.json"
+
 # The corrected classifier run lives in its own subfolder, not directly
 # under DATA_DIR like the other artifacts - point at it explicitly.
-# Prefer classifier_output_v1 when present; fall back to legacy classifier_output.
-# Can also be explicitly overridden with K8SIGHT_CLASSIFIE_DIR.
+# Prefer classifier_output_v2 (approved Day 2 production model) when present;
+# fall back to classifier_output_v1 (historical baseline), then legacy classifier_output.
+# Can also be explicitly overridden with K8SIGHT_CLASSIFIER_DIR.
 _default_classifier_dir = (
-    DATA_DIR / "classifier_output_v1"
+    DATA_DIR / "classifier_output_v2"
+    if (DATA_DIR / "classifier_output_v2").exists()
+    else DATA_DIR / "classifier_output_v1"
     if (DATA_DIR / "classifier_output_v1").exists()
     else DATA_DIR / "classifier_output"
 )
 CLASSIFIER_DIR = Path(os.environ.get("K8SIGHT_CLASSIFIER_DIR", str(_default_classifier_dir)))
 _default_forecast_dir = (
-    DATA_DIR / "forecast_output_v1"
+    DATA_DIR / "forecast_output_v2"
+    if (DATA_DIR / "forecast_output_v2").exists()
+    else DATA_DIR / "forecast_output_v1"
     if (DATA_DIR / "forecast_output_v1").exists()
     else DATA_DIR / "forecast_output"
 )
 FORECAST_DIR = Path(os.environ.get("K8SIGHT_FORECAST_DIR", str(_default_forecast_dir)))
 _default_rs_dir = (
-    DATA_DIR / "right_sizing_output_v1"
+    DATA_DIR / "right_sizing_output_v2"
+    if (DATA_DIR / "right_sizing_output_v2").exists()
+    else DATA_DIR / "right_sizing_output_v1"
     if (DATA_DIR / "right_sizing_output_v1").exists()
     else DATA_DIR / "right_sizing_output"
 )
@@ -51,7 +66,9 @@ RS_METRICS = RIGHT_SIZING_DIR / "metrics.json"
 
 # Multi-baseline comparison artifacts (K8sight vs Robusta KRR vs Kubernetes VPA)
 _default_baseline_dir = (
-    DATA_DIR / "baseline_comparison_output_v3"
+    DATA_DIR / "baseline_comparison_output_v4"
+    if (DATA_DIR / "baseline_comparison_output_v4").exists()
+    else DATA_DIR / "baseline_comparison_output_v3"
     if (DATA_DIR / "baseline_comparison_output_v3").exists()
     else DATA_DIR / "baseline_comparison_output_v1"
     if (DATA_DIR / "baseline_comparison_output_v1").exists()
@@ -60,9 +77,22 @@ _default_baseline_dir = (
 BASELINE_COMPARISON_DIR = Path(os.environ.get("K8SIGHT_BASELINE_DIR", str(_default_baseline_dir)))
 BASELINE_COMPARISON_JSON = BASELINE_COMPARISON_DIR / "baseline_comparison.json"
 BASELINE_COMPARISON_CSV = BASELINE_COMPARISON_DIR / "baseline_comparison.csv"
+KRR_REPORTS_DIR = DATA_DIR / "reports" / "krr"
 
 # Live Telemetry & Target Workload Configuration
-PROMETHEUS_URL = os.environ.get("K8SIGHT_PROMETHEUS_URL", "http://localhost:9090")
+def _get_prometheus_url() -> str:
+    env_url = os.environ.get("K8SIGHT_PROMETHEUS_URL")
+    if env_url:
+        return env_url
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", 19091), timeout=0.1):
+            return "http://127.0.0.1:19091"
+    except OSError:
+        pass
+    return "http://localhost:9090"
+
+PROMETHEUS_URL = _get_prometheus_url()
 TARGET_WORKLOAD = "php-apache"
 TARGET_CONTAINER = "hpa-example"
 TARGET_NAMESPACE = "default"

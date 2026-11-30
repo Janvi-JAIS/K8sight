@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
+import { useWorkload } from "../context/WorkloadContext";
 import {
   DashboardIcon,
+  ServerIcon,
   IntelligenceIcon,
   RecommendationsIcon,
   ComparisonIcon,
@@ -18,6 +20,7 @@ import "../styles/saas-ui.css";
 
 const NAV_ITEMS = [
   { path: "/", label: "Dashboard", icon: DashboardIcon, end: true },
+  { path: "/workloads", label: "Workloads", icon: ServerIcon },
   { path: "/intelligence", label: "Workload Intelligence", icon: IntelligenceIcon },
   { path: "/recommendations", label: "Recommendations", icon: RecommendationsIcon },
   { path: "/comparison", label: "Comparison", icon: ComparisonIcon },
@@ -27,6 +30,19 @@ const NAV_ITEMS = [
 
 export default function MainLayout() {
   const { theme, toggleTheme } = useTheme();
+  const {
+    selectedNamespace,
+    selectedDeploymentName,
+    selectedContainer,
+    availableContainers,
+    isContainerSelectionRequired,
+    selectedWorkload,
+    selectedWorkloadKey,
+    switchToWorkload,
+    isReferenceWorkload,
+    clusterStatus,
+    discovery,
+  } = useWorkload();
   const location = useLocation();
 
   // Determine current page title
@@ -34,6 +50,13 @@ export default function MainLayout() {
     item.end ? location.pathname === item.path : location.pathname.startsWith(item.path)
   );
   const pageTitle = currentNav ? currentNav.label : "K8sight Platform";
+
+  const clusterContext = discovery?.cluster?.context || "desktop-control-plane";
+  const containerLabel = selectedContainer
+    ? selectedContainer
+    : isContainerSelectionRequired
+    ? "Select Container"
+    : availableContainers[0] || "hpa-example";
 
   return (
     <div className="app-shell">
@@ -73,13 +96,14 @@ export default function MainLayout() {
           {/* Live cluster indicator */}
           <div className="cluster-status-card">
             <div className="cluster-status-header">
-              <span className="cluster-name">desktop-control-plane</span>
-              <span className="badge badge-success">
-                <span className="pulse-dot" /> Live
+              <span className="cluster-name">{clusterContext}</span>
+              <span className={`badge ${clusterStatus.connected ? "badge-success" : "badge-danger"}`}>
+                {clusterStatus.connected && <span className="pulse-dot" />} {clusterStatus.connected ? "Live" : "Offline"}
               </span>
             </div>
             <div className="cluster-workload-hint">
-              Workload: <strong>php-apache</strong>
+              Workload: <strong>{selectedDeploymentName || "php-apache"}</strong>
+              <span style={{ color: "var(--text-dim)", fontSize: "11px" }}> ({selectedNamespace})</span>
             </div>
           </div>
 
@@ -110,26 +134,45 @@ export default function MainLayout() {
           </div>
 
           <div className="topbar-right">
-            <div className="workload-chip">
-              <span>Target:</span>
-              <strong>php-apache</strong>
-              <span style={{ color: "var(--text-dim)" }}>/</span>
-              <span>hpa-example</span>
-              <span className="badge badge-success" style={{ padding: "2px 6px", fontSize: "11px" }}>
-                Running
-              </span>
+            {/* Global Workload Selector */}
+            <div className="workload-segmented-control" role="group" aria-label="Select active workload">
+              <button
+                type="button"
+                className={`workload-seg-btn ${selectedWorkloadKey === "php-apache" ? "active" : ""}`}
+                onClick={() => switchToWorkload("php-apache")}
+                title="Switch to PHP-Apache Reference Workload (default)"
+              >
+                PHP-Apache
+              </button>
+              <button
+                type="button"
+                className={`workload-seg-btn ${selectedWorkloadKey === "node-app" ? "active" : ""}`}
+                onClick={() => switchToWorkload("node-app")}
+                title="Switch to Node.js Validation Workload (validation/node-app)"
+              >
+                Node.js
+              </button>
             </div>
 
-            <a
-              href={GRAFANA_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="topbar-btn"
-              title="Open Grafana Dashboards"
+            <NavLink
+              to="/workloads"
+              className="workload-chip"
+              title="Click to view and switch workloads in Workload Discovery"
+              style={{ textDecoration: "none", cursor: "pointer" }}
             >
-              <span>Grafana :3000</span>
-              <ExternalLinkIcon size={12} />
-            </a>
+              <span>Target:</span>
+              <strong>{selectedDeploymentName || "php-apache"}</strong>
+              <span style={{ color: "var(--text-dim)" }}>/</span>
+              <span style={{ fontStyle: isContainerSelectionRequired ? "italic" : "normal", color: isContainerSelectionRequired ? "var(--warning)" : "inherit" }}>
+                {containerLabel}
+              </span>
+              <span
+                className={`badge ${isReferenceWorkload ? "badge-success" : "badge-primary"}`}
+                style={{ padding: "2px 6px", fontSize: "11px" }}
+              >
+                {isReferenceWorkload ? "Validated Reference" : "Unvalidated Candidate"}
+              </span>
+            </NavLink>
           </div>
         </header>
 

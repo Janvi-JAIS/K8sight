@@ -1,0 +1,486 @@
+{
+  "stable": {
+    "pattern": "stable",
+    "n_historical_samples": 21,
+    "cpu_historical_percentiles_mc": {
+      "p50": 409.84106376522465,
+      "p90": 493.83246438158267,
+      "p95": 494.18420728813294,
+      "p99": 495.2396046864963,
+      "max": 495.50345403608713,
+      "mean": 370.5961347900989
+    },
+    "cpu_forecast_mc": {
+      "mean_next_60s": 583.4532110691715,
+      "max_next_60s": 608.9960602226602,
+      "values": [
+        557.9103619156829,
+        574.9389280180087,
+        591.9674941203344,
+        608.9960602226602
+      ]
+    },
+    "cpu_request_mc": 680,
+    "cpu_limit_mc": 890,
+    "cpu_request_driver": "forecast_mean",
+    "cpu_limit_driver": "forecast_max",
+    "memory_historical_percentiles_mib": {
+      "p50": 18.47265625,
+      "p90": 18.7265625,
+      "p95": 18.8046875,
+      "p99": 18.8734375,
+      "max": 18.890625,
+      "mean": 18.465959821428573
+    },
+    "memory_forecast_used": 0,
+    "mem_request_mib": 25,
+    "mem_limit_mib": 25,
+    "action": "Increase",
+    "cpu_action": "Increase",
+    "mem_action": "Reduce",
+    "action_reason": "Resource increase required: Recommended CPU request exceeds baseline by +240.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +78.0% (>= +10.0%); Forecast max CPU (609.0m) exceeds baseline limit (500m)",
+    "safety_warnings": [],
+    "baseline": {
+      "cpu_request_mc": 200,
+      "cpu_limit_mc": 500,
+      "mem_request_mib": 64,
+      "mem_limit_mib": 128,
+      "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+      "data_mode": "recorded_offline",
+      "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+    },
+    "classification": {
+      "predicted_pattern": "increasing",
+      "majority_share": 0.6428571428571429,
+      "window_predictions": [
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "stable",
+        "stable",
+        "stable",
+        "stable",
+        "stable"
+      ],
+      "model_type": "drift"
+    },
+    "forecast_used": 1,
+    "thresholds": {
+      "increase_threshold_pct": 10.0,
+      "reduce_threshold_pct": -15.0,
+      "min_samples_for_reduce": 12,
+      "min_confidence_for_reduce": 0.6,
+      "volatile_patterns": [
+        "random_spike",
+        "spike"
+      ]
+    },
+    "observed_metrics": {
+      "throttle_risk_fraction": 0.0,
+      "oom_risk_fraction": 0.0,
+      "waste_fraction": 0.047619047619047616
+    },
+    "changes_pct": {
+      "cpu_request_change_pct": 240.0,
+      "cpu_limit_change_pct": 78.0,
+      "mem_request_change_pct": -60.9375,
+      "mem_limit_change_pct": -80.46875
+    },
+    "test_run_id": "stable-low-r4-seed20261019-day5-02",
+    "split": "test"
+  },
+  "increasing": {
+    "pattern": "increasing",
+    "n_historical_samples": 20,
+    "cpu_historical_percentiles_mc": {
+      "p50": 378.5580498737835,
+      "p90": 493.26229463355185,
+      "p95": 494.89250370627735,
+      "p99": 498.1678412406362,
+      "max": 498.98667562422594,
+      "mean": 357.94872366590204
+    },
+    "cpu_forecast_mc": {
+      "mean_next_60s": 584.0640871735693,
+      "max_next_60s": 612.3285076120277,
+      "values": [
+        555.7996667351109,
+        574.6426136940831,
+        593.4855606530554,
+        612.3285076120277
+      ]
+    },
+    "cpu_request_mc": 680,
+    "cpu_limit_mc": 890,
+    "cpu_request_driver": "forecast_mean",
+    "cpu_limit_driver": "forecast_max",
+    "memory_historical_percentiles_mib": {
+      "p50": 19.5390625,
+      "p90": 19.79296875,
+      "p95": 19.793359375,
+      "p99": 19.799296875,
+      "max": 19.80078125,
+      "mean": 19.496875
+    },
+    "memory_forecast_used": 0,
+    "mem_request_mib": 25,
+    "mem_limit_mib": 30,
+    "action": "Increase",
+    "cpu_action": "Increase",
+    "mem_action": "Reduce",
+    "action_reason": "Resource increase required: Recommended CPU request exceeds baseline by +240.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +78.0% (>= +10.0%); Forecast max CPU (612.3m) exceeds baseline limit (500m)",
+    "safety_warnings": [
+      "Classification confidence (0.54) below 0.60 threshold; CPU reduction inhibited."
+    ],
+    "baseline": {
+      "cpu_request_mc": 200,
+      "cpu_limit_mc": 500,
+      "mem_request_mib": 64,
+      "mem_limit_mib": 128,
+      "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+      "data_mode": "recorded_offline",
+      "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+    },
+    "classification": {
+      "predicted_pattern": "increasing",
+      "majority_share": 0.5384615384615384,
+      "window_predictions": [
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "increasing",
+        "stable",
+        "stable",
+        "stable",
+        "stable",
+        "stable",
+        "stable"
+      ],
+      "model_type": "drift"
+    },
+    "forecast_used": 1,
+    "thresholds": {
+      "increase_threshold_pct": 10.0,
+      "reduce_threshold_pct": -15.0,
+      "min_samples_for_reduce": 12,
+      "min_confidence_for_reduce": 0.6,
+      "volatile_patterns": [
+        "random_spike",
+        "spike"
+      ]
+    },
+    "observed_metrics": {
+      "throttle_risk_fraction": 0.0,
+      "oom_risk_fraction": 0.0,
+      "waste_fraction": 0.05
+    },
+    "changes_pct": {
+      "cpu_request_change_pct": 240.0,
+      "cpu_limit_change_pct": 78.0,
+      "mem_request_change_pct": -60.9375,
+      "mem_limit_change_pct": -76.5625
+    },
+    "test_run_id": "increasing-low-r9-seed2026110215-day7-10",
+    "split": "test"
+  },
+  "periodic": {
+    "pattern": "periodic",
+    "n_historical_samples": 20,
+    "cpu_historical_percentiles_mc": {
+      "p50": 469.626086761054,
+      "p90": 499.9349485587429,
+      "p95": 500.23493870278577,
+      "p99": 500.2397604000468,
+      "max": 500.24096582436204,
+      "mean": 409.9413525885326
+    },
+    "cpu_forecast_mc": {
+      "mean_next_60s": 484.639914221097,
+      "max_next_60s": 499.60673111207456,
+      "values": [
+        499.60673111207456,
+        493.86402075534835,
+        477.544339863631,
+        467.54456515333413
+      ]
+    },
+    "cpu_request_mc": 580,
+    "cpu_limit_mc": 760,
+    "cpu_request_driver": "historical_p90",
+    "cpu_limit_driver": "historical_p99",
+    "memory_historical_percentiles_mib": {
+      "p50": 28.095703125,
+      "p90": 29.129296875,
+      "p95": 29.1330078125,
+      "p99": 29.1359765625,
+      "max": 29.13671875,
+      "mean": 28.115625
+    },
+    "memory_forecast_used": 0,
+    "mem_request_mib": 35,
+    "mem_limit_mib": 40,
+    "action": "Increase",
+    "cpu_action": "Increase",
+    "mem_action": "Reduce",
+    "action_reason": "Resource increase required: Observed CPU throttling on baseline limit (10.0% samples over limit); Recommended CPU request exceeds baseline by +190.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +52.0% (>= +10.0%)",
+    "safety_warnings": [
+      "Classification confidence (0.54) below 0.60 threshold; CPU reduction inhibited."
+    ],
+    "baseline": {
+      "cpu_request_mc": 200,
+      "cpu_limit_mc": 500,
+      "mem_request_mib": 64,
+      "mem_limit_mib": 128,
+      "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+      "data_mode": "recorded_offline",
+      "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+    },
+    "classification": {
+      "predicted_pattern": "periodic",
+      "majority_share": 0.5384615384615384,
+      "window_predictions": [
+        "increasing",
+        "increasing",
+        "random_spike",
+        "periodic",
+        "periodic",
+        "periodic",
+        "increasing",
+        "increasing",
+        "increasing",
+        "periodic",
+        "periodic",
+        "periodic",
+        "periodic"
+      ],
+      "model_type": "seasonal_naive"
+    },
+    "forecast_used": 1,
+    "thresholds": {
+      "increase_threshold_pct": 10.0,
+      "reduce_threshold_pct": -15.0,
+      "min_samples_for_reduce": 12,
+      "min_confidence_for_reduce": 0.6,
+      "volatile_patterns": [
+        "random_spike",
+        "spike"
+      ]
+    },
+    "observed_metrics": {
+      "throttle_risk_fraction": 0.1,
+      "oom_risk_fraction": 0.0,
+      "waste_fraction": 0.0
+    },
+    "changes_pct": {
+      "cpu_request_change_pct": 190.0,
+      "cpu_limit_change_pct": 52.0,
+      "mem_request_change_pct": -45.3125,
+      "mem_limit_change_pct": -68.75
+    },
+    "test_run_id": "periodic-low-r8-seed2026110219-day7-14",
+    "split": "test"
+  },
+  "spike": {
+    "pattern": "spike",
+    "n_historical_samples": 20,
+    "cpu_historical_percentiles_mc": {
+      "p50": 418.57400709462377,
+      "p90": 490.9872825059247,
+      "p95": 498.49998274680473,
+      "p99": 498.86425683371937,
+      "max": 498.955325355448,
+      "mean": 396.1047120825418
+    },
+    "cpu_forecast_mc": {
+      "mean_next_60s": 415.1047449584737,
+      "max_next_60s": 415.1047449584737,
+      "values": [
+        415.1047449584737,
+        415.1047449584737,
+        415.1047449584737,
+        415.1047449584737
+      ]
+    },
+    "cpu_request_mc": 570,
+    "cpu_limit_mc": 750,
+    "cpu_request_driver": "historical_p90",
+    "cpu_limit_driver": "historical_p99",
+    "memory_historical_percentiles_mib": {
+      "p50": 27.5859375,
+      "p90": 36.922265625,
+      "p95": 36.938671875,
+      "p99": 37.134609375,
+      "max": 37.18359375,
+      "mean": 29.9126953125
+    },
+    "memory_forecast_used": 0,
+    "mem_request_mib": 45,
+    "mem_limit_mib": 50,
+    "action": "Increase",
+    "cpu_action": "Increase",
+    "mem_action": "Reduce",
+    "action_reason": "Resource increase required: Recommended CPU request exceeds baseline by +185.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +50.0% (>= +10.0%)",
+    "safety_warnings": [
+      "Workload classified as burst-prone 'spike'; CPU reduction inhibited to prevent throttle risk."
+    ],
+    "baseline": {
+      "cpu_request_mc": 200,
+      "cpu_limit_mc": 500,
+      "mem_request_mib": 64,
+      "mem_limit_mib": 128,
+      "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+      "data_mode": "recorded_offline",
+      "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+    },
+    "classification": {
+      "predicted_pattern": "spike",
+      "majority_share": 0.9230769230769231,
+      "window_predictions": [
+        "increasing",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike",
+        "spike"
+      ],
+      "model_type": "naive"
+    },
+    "forecast_used": 1,
+    "thresholds": {
+      "increase_threshold_pct": 10.0,
+      "reduce_threshold_pct": -15.0,
+      "min_samples_for_reduce": 12,
+      "min_confidence_for_reduce": 0.6,
+      "volatile_patterns": [
+        "random_spike",
+        "spike"
+      ]
+    },
+    "observed_metrics": {
+      "throttle_risk_fraction": 0.0,
+      "oom_risk_fraction": 0.0,
+      "waste_fraction": 0.05
+    },
+    "changes_pct": {
+      "cpu_request_change_pct": 185.0,
+      "cpu_limit_change_pct": 50.0,
+      "mem_request_change_pct": -29.6875,
+      "mem_limit_change_pct": -60.9375
+    },
+    "test_run_id": "spike-low-r8-seed2026110223-day7-18",
+    "split": "test"
+  },
+  "random_spike": {
+    "pattern": "random_spike",
+    "n_historical_samples": 20,
+    "cpu_historical_percentiles_mc": {
+      "p50": 438.38878023233576,
+      "p90": 491.14123018635183,
+      "p95": 492.74128855363625,
+      "p99": 495.58662881592886,
+      "max": 496.297963881502,
+      "mean": 399.91062618995005
+    },
+    "cpu_forecast_mc": {
+      "mean_next_60s": 312.28678319446976,
+      "max_next_60s": 312.28678319446976,
+      "values": [
+        312.28678319446976,
+        312.28678319446976,
+        312.28678319446976,
+        312.28678319446976
+      ]
+    },
+    "cpu_request_mc": 570,
+    "cpu_limit_mc": 750,
+    "cpu_request_driver": "historical_p90",
+    "cpu_limit_driver": "historical_p99",
+    "memory_historical_percentiles_mib": {
+      "p50": 27.94140625,
+      "p90": 31.138281250000002,
+      "p95": 31.66875,
+      "p99": 32.036875,
+      "max": 32.12890625,
+      "mean": 27.594140625
+    },
+    "memory_forecast_used": 0,
+    "mem_request_mib": 40,
+    "mem_limit_mib": 45,
+    "action": "Increase",
+    "cpu_action": "Increase",
+    "mem_action": "Reduce",
+    "action_reason": "Resource increase required: Recommended CPU request exceeds baseline by +185.0% (>= +10.0%); Recommended CPU limit exceeds baseline by +50.0% (>= +10.0%)",
+    "safety_warnings": [
+      "Workload classified as burst-prone 'random_spike'; CPU reduction inhibited to prevent throttle risk."
+    ],
+    "baseline": {
+      "cpu_request_mc": 200,
+      "cpu_limit_mc": 500,
+      "mem_request_mib": 64,
+      "mem_limit_mib": 128,
+      "note": "fixed, currently-deployed config; observed in all 15 accepted run manifests",
+      "data_mode": "recorded_offline",
+      "evidence_source": "manifest.json environment.resources (experiment_metadata.json)"
+    },
+    "classification": {
+      "predicted_pattern": "random_spike",
+      "majority_share": 0.6923076923076923,
+      "window_predictions": [
+        "spike",
+        "spike",
+        "spike",
+        "random_spike",
+        "random_spike",
+        "random_spike",
+        "random_spike",
+        "random_spike",
+        "random_spike",
+        "random_spike",
+        "periodic",
+        "random_spike",
+        "random_spike"
+      ],
+      "model_type": "naive"
+    },
+    "forecast_used": 1,
+    "thresholds": {
+      "increase_threshold_pct": 10.0,
+      "reduce_threshold_pct": -15.0,
+      "min_samples_for_reduce": 12,
+      "min_confidence_for_reduce": 0.6,
+      "volatile_patterns": [
+        "random_spike",
+        "spike"
+      ]
+    },
+    "observed_metrics": {
+      "throttle_risk_fraction": 0.0,
+      "oom_risk_fraction": 0.0,
+      "waste_fraction": 0.0
+    },
+    "changes_pct": {
+      "cpu_request_change_pct": 185.0,
+      "cpu_limit_change_pct": 50.0,
+      "mem_request_change_pct": -37.5,
+      "mem_limit_change_pct": -64.84375
+    },
+    "test_run_id": "random_spike-low-r8-seed2026110227-day7-22",
+    "split": "test"
+  }
+}

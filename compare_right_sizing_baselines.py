@@ -730,9 +730,24 @@ def generate_comparison_report(
 # ----------------------------------------------------------------------
 # CLI Runner
 # ----------------------------------------------------------------------
+def sha256_file(path: Optional[Path]) -> Optional[str]:
+    if path is None or not Path(path).is_file():
+        return None
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main():
-    parser = argparse.ArgumentParser(description="K8sight Multi-Baseline Comparison Harness (v3)")
+    import platform
+
+    parser = argparse.ArgumentParser(description="K8sight Multi-Baseline Comparison Harness (v4)")
     parser.add_argument("--project-dir", default=str(Path.home() / "k8sight-locust"))
+    parser.add_argument("--split-mapping", default=None,
+                        help="Path to split_mapping.json for offline KRR evaluation (defaults to V1 if omitted).")
     parser.add_argument("--right-sizing-dir", default=None,
                         help="Directory containing K8sight right-sizing artifacts (defaults to right_sizing_output_v1 when present).")
     parser.add_argument("--static-baseline", default=None,
@@ -753,6 +768,8 @@ def main():
     if not rs_dir.exists():
         rs_dir = project / "right_sizing_output"
 
+    split_mapping_path = Path(args.split_mapping).resolve() if args.split_mapping else None
+
     static_path = Path(args.static_baseline) if args.static_baseline else (rs_dir / "static_baseline.json")
     k8sight_path = Path(args.k8sight_recommendations) if args.k8sight_recommendations else (rs_dir / "recommendations.json")
     out_dir = Path(args.output_dir) if args.output_dir else (project / "baseline_comparison_output_v3")
@@ -764,12 +781,16 @@ def main():
 
     print(f"Loading Static Baseline from: {static_path}")
     static_baseline = load_static_baseline(static_path)
+    base_cpu_req = static_baseline.get("cpu_request_mc", 200.0)
+    base_cpu_lim = static_baseline.get("cpu_limit_mc", 500.0)
+    base_mem_req = static_baseline.get("mem_request_mib", 64.0)
+    base_mem_lim = static_baseline.get("mem_limit_mib", 128.0)
 
     print(f"Loading K8sight recommendations from: {k8sight_path}")
     k8sight_recs = load_k8sight_recommendations(k8sight_path)
 
     print(f"Evaluating Robusta KRR v1.29.0 simple strategy on held-out test runs...")
-    krr_offline_recs = evaluate_offline_krr_strategy(project)
+    krr_offline_recs = evaluate_offline_krr_strategy(project, split_mapping_path=split_mapping_path)
     print(f"  Successfully evaluated {len(krr_offline_recs)} test runs.")
 
     krr_rec = None
@@ -801,6 +822,225 @@ def main():
         krr_eval_path.write_text(json.dumps(krr_offline_recs, indent=2), encoding="utf-8")
         print(f"  - {krr_eval_path.name} (full provenance and raw metrics)")
 
+    # Build run-level comparison if run_recommendations.csv is available
+    run_rec_path = rs_dir / "run_recommendations.csv"
+    run_comp_path = rs_dir / "run_comparison.csv"
+    run_level_rows = []
+
+    k8sight_by_run = {}
+    if run_rec_path.is_file():
+        k_df = pd.read_csv(run_rec_path)
+        for _, r in k_df.iterrows():
+            k8sight_by_run[str(r["run_id"])] = r.to_dict()
+
+    comp_by_run = {}
+    if run_comp_path.is_file():
+        c_df = pd.read_csv(run_comp_path)
+        for _, r in c_df.iterrows():
+            comp_by_run[str(r["run_id"])] = r.to_dict()
+
+    if krr_offline_recs:
+        for ko in krr_offline_recs:
+            rid = str(ko["run_id"])
+            pat = ko["pattern"]
+            k_entry = k8sight_by_run.get(rid, {})
+            c_entry = comp_by_run.get(rid, {})
+
+            k_cpu_req = float(k_entry.get("cpu_request_mc")) if "cpu_request_mc" in k_entry and pd.notna(k_entry["cpu_request_mc"]) else None
+            k_cpu_lim = float(k_entry.get("cpu_limit_mc")) if "cpu_limit_mc" in k_entry and pd.notna(k_entry["cpu_limit_mc"]) else None
+            k_mem_req = float(k_entry.get("mem_request_mib")) if "mem_request_mib" in k_entry and pd.notna(k_entry["mem_request_mib"]) else None
+            k_mem_lim = float(k_entry.get("mem_limit_mib")) if "mem_limit_mib" in k_entry and pd.notna(k_entry["mem_limit_mib"]) else None
+
+            krr_cpu_req = ko["cpu_request_mc"]
+            krr_cfg_mem_req = ko["mem_request_mib"]
+            krr_emp_mem_req = ko["unclamped_mem_request_mib"]
+
+            vpa_cpu_req = vpa_rec["cpu_request_mc"] if vpa_rec else None
+            vpa_mem_req = vpa_rec["mem_request_mib"] if vpa_rec else None
+
+            run_level_rows.append({
+                "run_id": rid,
+                "workload_pattern": pat,
+                "static_cpu_request_mc": base_cpu_req,
+                "static_cpu_limit_mc": base_cpu_lim,
+                "static_mem_request_mib": base_mem_req,
+                "static_mem_limit_mib": base_mem_lim,
+                "k8sight_cpu_request_mc": k_cpu_req,
+                "k8sight_cpu_limit_mc": k_cpu_lim,
+                "k8sight_mem_request_mib": k_mem_req,
+                "k8sight_mem_limit_mib": k_mem_lim,
+                "k8sight_action": k_entry.get("action"),
+                "k8sight_cpu_action": k_entry.get("cpu_action"),
+                "k8sight_mem_action": k_entry.get("mem_action"),
+                "k8sight_cpu_diff_pct": pct_change(k_cpu_req, base_cpu_req) if k_cpu_req is not None else None,
+                "k8sight_mem_diff_pct": pct_change(k_mem_req, base_mem_req) if k_mem_req is not None else None,
+                "k8sight_throttle_risk": c_entry.get("throttle_risk_fraction", c_entry.get("throttle_risk_fraction_of_samples_over_static_limit", 0.0)),
+                "krr_configured_cpu_request_mc": krr_cpu_req,
+                "krr_configured_cpu_limit_mc": None,
+                "krr_configured_mem_request_mib": krr_cfg_mem_req,
+                "krr_configured_mem_limit_mib": krr_cfg_mem_req,
+                "krr_configured_cpu_diff_pct": pct_change(krr_cpu_req, base_cpu_req),
+                "krr_configured_mem_diff_pct": pct_change(krr_cfg_mem_req, base_mem_req),
+                "krr_empirical_cpu_request_mc": krr_cpu_req,
+                "krr_empirical_cpu_limit_mc": None,
+                "krr_empirical_mem_request_mib": krr_emp_mem_req,
+                "krr_empirical_mem_limit_mib": krr_emp_mem_req,
+                "krr_empirical_cpu_diff_pct": pct_change(krr_cpu_req, base_cpu_req),
+                "krr_empirical_mem_diff_pct": pct_change(krr_emp_mem_req, base_mem_req),
+                "vpa_historical_cpu_request_mc": vpa_cpu_req,
+                "vpa_historical_cpu_limit_mc": None,
+                "vpa_historical_mem_request_mib": vpa_mem_req,
+                "vpa_historical_mem_limit_mib": None,
+                "vpa_historical_cpu_diff_pct": pct_change(vpa_cpu_req, base_cpu_req) if vpa_cpu_req is not None else None,
+                "vpa_historical_mem_diff_pct": pct_change(vpa_mem_req, base_mem_req) if vpa_mem_req is not None else None,
+            })
+
+    run_df = pd.DataFrame(run_level_rows)
+    run_csv_path = out_dir / "run_level_comparison.csv"
+    if not run_df.empty:
+        run_df.to_csv(run_csv_path, index=False)
+        print(f"  - {run_csv_path.name} ({len(run_df)} held-out test runs)")
+
+    # Per-pattern summary
+    pattern_summary_rows = []
+    if not run_df.empty:
+        for pat, group in run_df.groupby("workload_pattern"):
+            k8_cpu = group["k8sight_cpu_request_mc"].dropna()
+            k8_lim = group["k8sight_cpu_limit_mc"].dropna()
+            k8_mem = group["k8sight_mem_request_mib"].dropna()
+            k8_mlim = group["k8sight_mem_limit_mib"].dropna()
+
+            krr_c_cpu = group["krr_configured_cpu_request_mc"].dropna()
+            krr_c_mem = group["krr_configured_mem_request_mib"].dropna()
+
+            krr_e_cpu = group["krr_empirical_cpu_request_mc"].dropna()
+            krr_e_mem = group["krr_empirical_mem_request_mib"].dropna()
+
+            pattern_summary_rows.append({
+                "workload_pattern": pat,
+                "test_runs_count": len(group),
+                "static_cpu_request_mc": base_cpu_req,
+                "static_cpu_limit_mc": base_cpu_lim,
+                "static_mem_request_mib": base_mem_req,
+                "static_mem_limit_mib": base_mem_lim,
+                "k8sight_mean_cpu_request_mc": round(float(k8_cpu.mean()), 1) if not k8_cpu.empty else None,
+                "k8sight_mean_cpu_limit_mc": round(float(k8_lim.mean()), 1) if not k8_lim.empty else None,
+                "k8sight_mean_mem_request_mib": round(float(k8_mem.mean()), 1) if not k8_mem.empty else None,
+                "k8sight_mean_mem_limit_mib": round(float(k8_mlim.mean()), 1) if not k8_mlim.empty else None,
+                "k8sight_mean_cpu_diff_pct": round(pct_change(float(k8_cpu.mean()), base_cpu_req), 1) if not k8_cpu.empty else None,
+                "k8sight_mean_mem_diff_pct": round(pct_change(float(k8_mem.mean()), base_mem_req), 1) if not k8_mem.empty else None,
+                "krr_configured_mean_cpu_request_mc": round(float(krr_c_cpu.mean()), 1) if not krr_c_cpu.empty else None,
+                "krr_configured_mean_mem_request_mib": round(float(krr_c_mem.mean()), 1) if not krr_c_mem.empty else None,
+                "krr_configured_mean_cpu_diff_pct": round(pct_change(float(krr_c_cpu.mean()), base_cpu_req), 1) if not krr_c_cpu.empty else None,
+                "krr_configured_mean_mem_diff_pct": round(pct_change(float(krr_c_mem.mean()), base_mem_req), 1) if not krr_c_mem.empty else None,
+                "krr_empirical_mean_cpu_request_mc": round(float(krr_e_cpu.mean()), 1) if not krr_e_cpu.empty else None,
+                "krr_empirical_mean_mem_request_mib": round(float(krr_e_mem.mean()), 1) if not krr_e_mem.empty else None,
+                "krr_empirical_mean_cpu_diff_pct": round(pct_change(float(krr_e_cpu.mean()), base_cpu_req), 1) if not krr_e_cpu.empty else None,
+                "krr_empirical_mean_mem_diff_pct": round(pct_change(float(krr_e_mem.mean()), base_mem_req), 1) if not krr_e_mem.empty else None,
+                "vpa_historical_cpu_request_mc": vpa_rec["cpu_request_mc"] if vpa_rec else None,
+                "vpa_historical_mem_request_mib": vpa_rec["mem_request_mib"] if vpa_rec else None,
+                "vpa_historical_cpu_diff_pct": round(pct_change(vpa_rec["cpu_request_mc"], base_cpu_req), 1) if vpa_rec else None,
+                "vpa_historical_mem_diff_pct": round(pct_change(vpa_rec["mem_request_mib"], base_mem_req), 1) if vpa_rec else None,
+            })
+    pat_df = pd.DataFrame(pattern_summary_rows)
+    pat_csv_path = out_dir / "per_pattern_summary.csv"
+    if not pat_df.empty:
+        pat_df.to_csv(pat_csv_path, index=False)
+        print(f"  - {pat_csv_path.name}")
+
+    # Metrics JSON
+    overall_summary = {}
+    if not run_df.empty:
+        k8_c = run_df["k8sight_cpu_request_mc"].dropna()
+        k8_l = run_df["k8sight_cpu_limit_mc"].dropna()
+        k8_m = run_df["k8sight_mem_request_mib"].dropna()
+        k8_ml = run_df["k8sight_mem_limit_mib"].dropna()
+        krr_c = run_df["krr_configured_cpu_request_mc"].dropna()
+        krr_cm = run_df["krr_configured_mem_request_mib"].dropna()
+        krr_ec = run_df["krr_empirical_cpu_request_mc"].dropna()
+        krr_em = run_df["krr_empirical_mem_request_mib"].dropna()
+
+        overall_summary = {
+            "total_held_out_test_runs": len(run_df),
+            "static_baseline": {
+                "cpu_request_mc": base_cpu_req,
+                "cpu_limit_mc": base_cpu_lim,
+                "mem_request_mib": base_mem_req,
+                "mem_limit_mib": base_mem_lim,
+            },
+            "k8sight": {
+                "mean_cpu_request_mc": round(float(k8_c.mean()), 1) if not k8_c.empty else None,
+                "mean_cpu_limit_mc": round(float(k8_l.mean()), 1) if not k8_l.empty else None,
+                "mean_mem_request_mib": round(float(k8_m.mean()), 1) if not k8_m.empty else None,
+                "mean_mem_limit_mib": round(float(k8_ml.mean()), 1) if not k8_ml.empty else None,
+                "mean_cpu_diff_pct": round(pct_change(float(k8_c.mean()), base_cpu_req), 1) if not k8_c.empty else None,
+                "mean_mem_diff_pct": round(pct_change(float(k8_m.mean()), base_mem_req), 1) if not k8_m.empty else None,
+            },
+            "krr_configured": {
+                "mean_cpu_request_mc": round(float(krr_c.mean()), 1) if not krr_c.empty else None,
+                "mean_mem_request_mib": round(float(krr_cm.mean()), 1) if not krr_cm.empty else None,
+                "mean_cpu_diff_pct": round(pct_change(float(krr_c.mean()), base_cpu_req), 1) if not krr_c.empty else None,
+                "mean_mem_diff_pct": round(pct_change(float(krr_cm.mean()), base_mem_req), 1) if not krr_cm.empty else None,
+            },
+            "krr_empirical": {
+                "mean_cpu_request_mc": round(float(krr_ec.mean()), 1) if not krr_ec.empty else None,
+                "mean_mem_request_mib": round(float(krr_em.mean()), 1) if not krr_em.empty else None,
+                "mean_cpu_diff_pct": round(pct_change(float(krr_ec.mean()), base_cpu_req), 1) if not krr_ec.empty else None,
+                "mean_mem_diff_pct": round(pct_change(float(krr_em.mean()), base_mem_req), 1) if not krr_em.empty else None,
+            },
+            "vpa_historical": {
+                "cpu_request_mc": vpa_rec["cpu_request_mc"] if vpa_rec else None,
+                "mem_request_mib": vpa_rec["mem_request_mib"] if vpa_rec else None,
+                "cpu_diff_pct": round(pct_change(vpa_rec["cpu_request_mc"], base_cpu_req), 1) if vpa_rec else None,
+                "mem_diff_pct": round(pct_change(vpa_rec["mem_request_mib"], base_mem_req), 1) if vpa_rec else None,
+            },
+        }
+
+    metrics_obj = {
+        "overall_held_out_summary": overall_summary,
+        "per_pattern_summary": pat_df.to_dict(orient="records") if not pat_df.empty else [],
+        "held_out_test_runs": run_df["run_id"].tolist() if not run_df.empty else [],
+        "methodological_disclaimers": [
+            "Advisory resource-sizing comparison only; benchmark runs were executed exclusively under Static Baseline.",
+            "Neither VPA, KRR, nor K8sight recommendations were applied to live pods during benchmarks.",
+            "Robusta KRR Simple Strategy evaluates P95 CPU and peak memory + 15% buffer offline on active traces; configured strategy enforces --memory_min_value=100Mi floor.",
+            "Kubernetes VPA Target is a historical in-cluster checkpoint across 14 days (99.9% idle); limits are unset by VPA specification.",
+            "K8sight sizes CPU for dynamic burst containment (+15% req, +30% lim over higher of P90/P99 and 60s CPU forecast) and memory strictly on historical telemetry.",
+        ],
+    }
+    (out_dir / "metrics.json").write_text(json.dumps(metrics_obj, indent=2), encoding="utf-8")
+    print(f"  - metrics.json")
+
+    # Run manifest
+    manifest_split = split_mapping_path if split_mapping_path else (project / "dataset_schema_v1/training_datasets/k8sight_cpu_memory_v1/split_mapping.json")
+    manifest_obj = {
+        "static_baseline_source": str(static_path),
+        "static_baseline_sha256": sha256_file(static_path),
+        "k8sight_recommendations_source": str(k8sight_path),
+        "k8sight_recommendations_sha256": sha256_file(k8sight_path),
+        "split_mapping_file": str(manifest_split),
+        "split_mapping_sha256": sha256_file(manifest_split),
+        "krr_report_source": str(krr_path) if krr_rec else None,
+        "krr_report_sha256": sha256_file(krr_path) if krr_rec else None,
+        "vpa_report_source": str(vpa_path) if vpa_rec else None,
+        "vpa_report_sha256": sha256_file(vpa_path) if vpa_rec else None,
+        "total_held_out_runs_evaluated": len(krr_offline_recs) if krr_offline_recs else 0,
+        "held_out_test_run_ids": [ko["run_id"] for ko in krr_offline_recs] if krr_offline_recs else [],
+        "evaluation_modes": {
+            "Static Baseline": "deployed_configuration",
+            "K8sight": "forecast_informed_active",
+            "Robusta KRR (Configured Strategy)": "krr_configured_strategy_offline_estimate",
+            "Robusta KRR (Empirical Estimate)": "krr_inspired_empirical_estimate",
+            "Robusta KRR (Historical Scan)": "historical_cold_start_fallback",
+            "Kubernetes VPA": "historical_idle_decay_floor",
+        },
+        "python": platform.python_version(),
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+    }
+    (out_dir / "run_manifest.json").write_text(json.dumps(manifest_obj, indent=2), encoding="utf-8")
+    print(f"  - run_manifest.json")
+
     report_md = generate_comparison_report(df, static_baseline, k8sight_recs, krr_rec, vpa_rec, krr_offline_recs=krr_offline_recs)
     readme_path.write_text(report_md, encoding="utf-8")
 
@@ -816,3 +1056,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

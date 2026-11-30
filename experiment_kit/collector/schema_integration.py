@@ -467,10 +467,166 @@ def build_manifest(summary: dict, metrics: list[dict], rows: list[dict], *, run_
     }
 
 
-def apply_run_context(manifest: dict, rows: list[dict], context: dict, aligned: list[dict]) -> None:
+def enrich_context_from_metadata(context: dict, metadata_path: Path) -> dict:
+    """Enrich missing context fields from experiment_metadata.json without overwriting valid explicit context."""
+    if not isinstance(context, dict) or not isinstance(metadata_path, Path) or not metadata_path.is_file():
+        return context
+    try:
+        with metadata_path.open("r", encoding="utf-8") as stream:
+            meta = json.load(stream)
+    except Exception:
+        return context
+
+    if not isinstance(meta, dict):
+        return context
+
+    # 1. Environment identity metadata (only when genuinely missing)
+    env = context.setdefault("environment", {})
+    pod_info = meta.get("pod")
+    if isinstance(pod_info, dict):
+        cur_uid = env.get("pod_uid")
+        if not (isinstance(cur_uid, dict) and cur_uid.get("status") == "observed" and cur_uid.get("value")):
+            val = pod_info.get("uid")
+            if isinstance(val, str) and val.strip():
+                env["pod_uid"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        cur_cid = env.get("container_id")
+        if not (isinstance(cur_cid, dict) and cur_cid.get("status") == "observed" and cur_cid.get("value")):
+            val = pod_info.get("container_id")
+            if isinstance(val, str) and val.strip():
+                env["container_id"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        cur_pod = env.get("pod")
+        if not (isinstance(cur_pod, dict) and cur_pod.get("status") == "observed" and cur_pod.get("value")):
+            val = pod_info.get("name")
+            if isinstance(val, str) and val.strip():
+                env["pod"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        cur_cont = env.get("container")
+        if not (isinstance(cur_cont, dict) and cur_cont.get("status") == "observed" and cur_cont.get("value")):
+            val = pod_info.get("container") or meta.get("container")
+            if isinstance(val, str) and val.strip():
+                env["container"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        cur_img = env.get("image")
+        if not (isinstance(cur_img, dict) and cur_img.get("status") == "observed" and cur_img.get("value")):
+            val = pod_info.get("image")
+            if isinstance(val, str) and val.strip():
+                env["image"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        cur_node = env.get("node")
+        if not (isinstance(cur_node, dict) and cur_node.get("status") == "observed" and cur_node.get("value")):
+            val = pod_info.get("node")
+            if isinstance(val, str) and val.strip():
+                env["node"] = {
+                    "status": "observed",
+                    "value": val.strip(),
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+        res_meta = pod_info.get("resources", {})
+        if isinstance(res_meta, dict):
+            env_res = env.setdefault("resources", {})
+            for rkey, rsource in (("cpu_request", res_meta.get("requests", {}).get("cpu")),
+                                  ("memory_request", res_meta.get("requests", {}).get("memory")),
+                                  ("cpu_limit", res_meta.get("limits", {}).get("cpu")),
+                                  ("memory_limit", res_meta.get("limits", {}).get("memory"))):
+                cur_r = env_res.get(rkey)
+                if not (isinstance(cur_r, dict) and cur_r.get("status") == "observed" and cur_r.get("value")):
+                    if isinstance(rsource, str) and rsource.strip():
+                        env_res[rkey] = {
+                            "status": "observed",
+                            "value": rsource.strip(),
+                            "reason": None,
+                            "source": "experiment_metadata.json",
+                            "observed_at_utc": None,
+                        }
+
+    # 2. Boundaries (only if missing from context)
+    boundaries = context.setdefault("boundaries", {})
+    meta_boundaries = meta.get("boundaries", {})
+    if isinstance(meta_boundaries, dict):
+        for bkey in ("run_start_utc", "workload_end_utc", "cooldown_start_utc", "locust_shutdown_utc"):
+            if not boundaries.get(bkey) and meta_boundaries.get(bkey):
+                boundaries[bkey] = meta_boundaries[bkey]
+
+    # 3. Workload parameters (only if missing from context)
+    workload = context.setdefault("workload", {})
+    for wkey, mkey in (("generator", "generator"),
+                       ("generator_sha256", "generator_sha256"),
+                       ("random_seed", "seed")):
+        cur_w = workload.get(wkey)
+        if not (isinstance(cur_w, dict) and cur_w.get("status") == "observed" and cur_w.get("value") is not None):
+            if meta.get(mkey) is not None:
+                workload[wkey] = {
+                    "status": "observed",
+                    "value": meta[mkey],
+                    "reason": None,
+                    "source": "experiment_metadata.json",
+                    "observed_at_utc": None,
+                }
+    if not workload.get("parameters") and meta.get("pattern"):
+        workload["parameters"] = {
+            "pattern": meta.get("pattern"),
+            "load_level": meta.get("load_level"),
+            "replicate": meta.get("replicate"),
+            "duration_seconds": meta.get("duration_seconds"),
+            "target_url": meta.get("target_url"),
+        }
+
+    # 4. Run outcome (only if missing)
+    if "run_outcome" not in context and meta.get("status") == "completed":
+        context["run_outcome"] = {
+            "status": "observed",
+            "value": "completed",
+            "reason": None,
+            "source": "experiment_metadata.json",
+            "observed_at_utc": meta_boundaries.get("collection_end_utc"),
+        }
+
+    return context
+
+
+def apply_run_context(
+    manifest: dict,
+    rows: list[dict],
+    context: dict,
+    aligned: list[dict],
+    metadata_path: Path | None = None,
+) -> None:
     """Apply only explicitly recorded run-context evidence to an offline conversion."""
     if not isinstance(context, dict):
         raise ValueError("run context must be a JSON object")
+
+    meta_path = metadata_path or context.get("metadata_path")
+    if meta_path is not None:
+        enrich_context_from_metadata(context, Path(meta_path))
     run_outcome = context.get("run_outcome")
     if (isinstance(run_outcome, dict)
             and run_outcome.get("status") == "observed"
@@ -529,6 +685,7 @@ def apply_run_context(manifest: dict, rows: list[dict], context: dict, aligned: 
         return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
     start, active_end, cool, shutdown = (epoch("run_start_utc"), epoch("workload_end_utc"), epoch("cooldown_start_utc"), epoch("locust_shutdown_utc"))
     collection_end = epoch("collection_end_utc")
+
     for row in rows:
         t = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00")).timestamp()
 
@@ -556,18 +713,22 @@ def apply_run_context(manifest: dict, rows: list[dict], context: dict, aligned: 
         end_window = t
         begin_window = t - lookback
         crossed = [(b, state) for b, state in ((start, "crosses_pre_start"), (cool, "crosses_cooldown"), (shutdown, "crosses_shutdown")) if b is not None and begin_window < b <= end_window]
-        row["cpu_rate_window_status"] = (
-            min(crossed)[1]
-            if crossed
-            else (
-                "fully_within_active"
-                if start is not None
-                and effective_active_end is not None
-                and begin_window >= start
-                and end_window <= effective_active_end
-                else "unknown"
+        if row.get("cpu_usage_cores") is None:
+            row["cpu_rate_window_status"] = "not_applicable"
+        else:
+            row["cpu_rate_window_status"] = (
+                min(crossed)[1]
+                if crossed
+                else (
+                    "fully_within_active"
+                    if start is not None
+                    and effective_active_end is not None
+                    and begin_window >= start
+                    and end_window <= effective_active_end
+                    else "unknown"
+                )
             )
-        )
+
 
     reset_events = []
     changes = []
@@ -700,6 +861,7 @@ def main() -> int:
     )
     parser.add_argument("--replicate", type=int, default=1)
     parser.add_argument("--run-context", type=Path)
+    parser.add_argument("--metadata", type=Path)
     parser.add_argument(
         "--validator",
         type=Path,
@@ -801,9 +963,25 @@ def main() -> int:
             pattern=args.pattern,
             replicate=args.replicate,
         )
+        context = {}
         if args.run_context:
             from experiment_kit.collector.run_context import load_run_context
             context = load_run_context(args.run_context)
+
+        candidate_meta = None
+        if getattr(args, "metadata", None):
+            candidate_meta = args.metadata.expanduser().resolve()
+        elif args.run_context and (args.run_context.expanduser().resolve().parent / "experiment_metadata.json").is_file():
+            candidate_meta = args.run_context.expanduser().resolve().parent / "experiment_metadata.json"
+        elif (summary_path.parent.parent / "experiment_metadata.json").is_file():
+            candidate_meta = summary_path.parent.parent / "experiment_metadata.json"
+        elif (summary_path.parent / "experiment_metadata.json").is_file():
+            candidate_meta = summary_path.parent / "experiment_metadata.json"
+
+        if candidate_meta:
+            enrich_context_from_metadata(context, candidate_meta)
+
+        if context:
             apply_run_context(manifest, rows, context, aligned)
 
         write_run_files(destination, manifest, rows)

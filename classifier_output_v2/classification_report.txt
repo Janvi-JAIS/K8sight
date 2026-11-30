@@ -1,0 +1,20 @@
+K8sight Classifier V2 Final Test Evaluation
+Model: RandomForest_n400_d7_leaf1_all_16
+Evaluated At: 2026-11-03 17:58:58 UTC
+
+              precision    recall  f1-score   support
+
+      stable     0.5385    0.7368    0.6222        19
+  increasing     0.6000    0.6667    0.6316        18
+    periodic     0.8333    0.7895    0.8108        19
+       spike     1.0000    0.9474    0.9730        19
+random_spike     0.8182    0.5000    0.6207        18
+
+    accuracy                         0.7312        93
+   macro avg     0.7580    0.7281    0.7317        93
+weighted avg     0.7590    0.7312    0.7339        93
+
+Overall Accuracy:          0.7312
+Balanced Accuracy:         0.7281
+Macro-F1 Score:            0.7317
+Weighted-F1 Score:         0.7339

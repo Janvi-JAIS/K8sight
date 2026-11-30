@@ -1,0 +1,18 @@
+K8sight Workload Classifier (V1 Model Evaluated on V2 Test Set)
+Evaluated At: 2026-11-03 17:02:10 UTC
+
+              precision    recall  f1-score   support
+
+      stable     0.9000    0.4737    0.6207        19
+  increasing     0.8824    0.8333    0.8571        18
+    periodic     0.6875    0.5789    0.6286        19
+       spike     0.9167    0.5789    0.7097        19
+random_spike     0.4211    0.8889    0.5714        18
+
+    accuracy                         0.6667        93
+   macro avg     0.7615    0.6708    0.6775        93
+weighted avg     0.7639    0.6667    0.6767        93
+
+Overall Accuracy: 0.6667
+Balanced Accuracy: 0.6708
+Macro F1-Score:    0.6775

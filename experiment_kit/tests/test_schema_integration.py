@@ -252,7 +252,7 @@ class SchemaIntegrationTests(unittest.TestCase):
         self.assertNotEqual(
             row["cpu_rate_window_status"], "fully_within_active"
         )
-        self.assertEqual(row["cpu_rate_window_status"], "unknown")
+        self.assertEqual(row["cpu_rate_window_status"], "not_applicable")
 
     def apply_outcome_context(self, context):
         from experiment_kit.collector.schema_integration import apply_run_context
@@ -434,6 +434,55 @@ class SchemaIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(second.returncode, 2)
             self.assertIn("refusing to overwrite", second.stderr.lower())
+
+    def test_enrich_context_from_metadata_populates_missing_identity(self):
+        from experiment_kit.collector.schema_integration import enrich_context_from_metadata
+        with tempfile.TemporaryDirectory() as temp_dir:
+            meta_path = Path(temp_dir) / "experiment_metadata.json"
+            meta_path.write_text(json.dumps({
+                "pod": {
+                    "name": "node-app-test",
+                    "uid": "uid-node-1234",
+                    "container_id": "containerd://cid-5678",
+                    "image": "node:24-alpine",
+                    "node": "control-plane",
+                },
+                "boundaries": {
+                    "run_start_utc": "2026-11-14T07:55:24Z",
+                },
+            }), encoding="utf-8")
+
+            context = {"workload": {}, "environment": {}}
+            enriched = enrich_context_from_metadata(context, meta_path)
+            env = enriched.get("environment", {})
+            self.assertEqual(env["pod_uid"]["value"], "uid-node-1234")
+            self.assertEqual(env["pod_uid"]["status"], "observed")
+            self.assertEqual(env["container_id"]["value"], "containerd://cid-5678")
+            self.assertEqual(env["container_id"]["status"], "observed")
+
+    def test_enrich_context_from_metadata_preserves_explicit_valid_fields(self):
+        from experiment_kit.collector.schema_integration import enrich_context_from_metadata
+        with tempfile.TemporaryDirectory() as temp_dir:
+            meta_path = Path(temp_dir) / "experiment_metadata.json"
+            meta_path.write_text(json.dumps({
+                "pod": {
+                    "uid": "metadata-uid",
+                    "container_id": "metadata-cid",
+                },
+            }), encoding="utf-8")
+
+            # Explicit run context has pre-existing values
+            context = {
+                "environment": {
+                    "pod_uid": {"status": "observed", "value": "explicit-uid", "source": "run_context.json"},
+                    "container_id": {"status": "observed", "value": "explicit-cid", "source": "run_context.json"},
+                }
+            }
+            enriched = enrich_context_from_metadata(context, meta_path)
+            env = enriched.get("environment", {})
+            # Explicit values must take precedence
+            self.assertEqual(env["pod_uid"]["value"], "explicit-uid")
+            self.assertEqual(env["container_id"]["value"], "explicit-cid")
 
 
 if __name__ == "__main__":

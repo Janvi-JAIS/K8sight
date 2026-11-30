@@ -306,8 +306,8 @@ export default function RightSizing() {
           <thead>
             <tr>
               <td><strong>Pattern</strong></td>
-              <td><strong>Throttle Risk</strong></td>
-              <td><strong>OOM Risk</strong></td>
+              <td><strong>Limit-Exceedance Proxy (CPU)</strong></td>
+              <td><strong>Limit-Exceedance Proxy (RAM)</strong></td>
               <td><strong>Low-Utilization Waste</strong></td>
               <td><strong>Evaluation</strong></td>
             </tr>
