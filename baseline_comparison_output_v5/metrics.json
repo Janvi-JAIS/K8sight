@@ -166,6 +166,32 @@
       "vpa_historical_mem_diff_pct": 290.6
     }
   ],
+  "trace_only_outcome_replay_summary": {
+    "disclaimer": "Trace-only outcome replay metrics are post-hoc calculations comparing recorded benchmark traces against proposed limits; they are NOT live experimental measurements under closed-loop control.",
+    "static_baseline": {
+      "mean_throttling_risk_pct": 2.98,
+      "mean_oom_risk_pct": 0.0
+    },
+    "k8sight": {
+      "mean_throttling_risk_pct": 0.0,
+      "mean_oom_risk_pct": 0.0
+    },
+    "krr_configured": {
+      "mean_throttling_risk_pct": 0.0,
+      "mean_oom_risk_pct": 0.0,
+      "note": "CFS limit unset; 0% throttling, but container unconstrained on node"
+    },
+    "krr_empirical": {
+      "mean_throttling_risk_pct": 0.0,
+      "mean_oom_risk_pct": 0.0,
+      "note": "CFS limit unset; 0% throttling, but container unconstrained on node"
+    },
+    "vpa_historical": {
+      "mean_throttling_risk_pct": 0.0,
+      "mean_oom_risk_pct": 0.0,
+      "note": "Limits unset by VPA specification"
+    }
+  },
   "held_out_test_runs": [
     "increasing-low-r3-seed20261021-20261018-day5-04",
     "increasing-low-r9-seed2026110215-day7-10",
@@ -183,6 +209,7 @@
     "Neither VPA, KRR, nor K8sight recommendations were applied to live pods during benchmarks.",
     "Robusta KRR Simple Strategy evaluates P95 CPU and peak memory + 15% buffer offline on active traces; configured strategy enforces --memory_min_value=100Mi floor.",
     "Kubernetes VPA Target is a historical in-cluster checkpoint across 14 days (99.9% idle); limits are unset by VPA specification.",
-    "K8sight sizes CPU for dynamic burst containment (+15% req, +30% lim over higher of P90/P99 and 60s CPU forecast) and memory strictly on historical telemetry."
+    "K8sight sizes CPU for dynamic burst containment (+15% req, +30% lim over higher of P90/P99 and 60s CPU forecast) and memory strictly on historical telemetry.",
+    "Trace-only outcome replay metrics are post-hoc simulations evaluating recorded benchmark traces against proposed limits; NOT live measurements."
   ]
 }

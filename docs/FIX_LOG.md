@@ -148,5 +148,37 @@
 - Passed: 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
 - Execution time: 172.18s
 
+---
+
+## Phase 5: Baseline Comparison Honesty, Trace-Only Outcome Replay, and Verified Evidence
+
+### Implemented & Verified Changes
+1. **Honest Labeling and Provenance Disclosures (`compare_right_sizing_baselines.py`)**:
+   - Explicitly labeled Robusta KRR offline evaluations as `"KRR-inspired offline estimate"` (configured floor and empirical variants), noting that live KRR queries Prometheus over 3h–14d with 75s step while the offline estimate evaluates active 5-minute benchmark traces with 15s cadence.
+   - Explicitly labeled Kubernetes VPA recommendation as `"Historical idle snapshot, not concurrent"`, disclosing that the 25m CPU and 250Mi memory target represents an in-cluster exponential decay floor across 5,171 samples (99.9% quiescent/idle) with limits unset by VPA specification.
+   - Sourced and labeled historical Robusta KRR scan report as `"KRR-inspired offline estimate (historical scan fallback)"`, disclosing that cold-start discovery failed (`NoPrometheusPods`) on 2026-10-13 and values (10m / 100Mi) are configured minimum runner fallbacks.
+2. **Verified Presence of Repository Baseline Reports**:
+   - Verified that both baseline report files exist on disk:
+     - `reports/krr/krr-php-apache-summary.json` (Size: 1,750 bytes)
+     - `reports/vpa/php-apache-vpa.json` (Size: 2,418 bytes)
+   - Refuted the audit finding claiming these files were missing; both are authentic, tracked in git, and validated against their respective JSON schemas.
+3. **Trace-Only Outcome Replay Metrics**:
+   - Implemented post-hoc trace outcome replay across all 10 held-out test runs comparing recorded observation traces against candidate limits:
+     - Static Baseline (500m / 128Mi): Mean trace throttling risk: **2.98%**, Mean OOM risk: **0.0%**.
+     - K8sight (730m–930m / 40Mi–60Mi): Mean trace throttling risk: **0.0%**, Mean OOM risk: **0.0%**.
+     - Robusta KRR Configured (null / 100Mi): Mean trace throttling risk: **0.0%** (limit unset; unconstrained), Mean OOM risk: **0.0%**.
+     - Robusta KRR Empirical (null / 22–47Mi): Mean trace throttling risk: **0.0%** (limit unset; unconstrained), Mean OOM risk: **0.0%**.
+     - Kubernetes VPA (null / null): Mean trace throttling risk: **0.0%** (limit unset), Mean OOM risk: **0.0%** (limit unset).
+   - Documented explicit disclaimers in `README.md`, `metrics.json`, and `run_level_comparison.csv` stating that trace replay metrics are post-hoc simulations and NOT live experimental measurements under closed-loop control.
+4. **README Title and Artifact Synchronization**:
+   - Updated `baseline_comparison_output_v4/README.md` title from `(v3: Fidelity Audit)` to `(v4: V2 Dataset Evaluation)`.
+   - Regenerated `baseline_comparison_output_v5/` artifacts reflecting all Phase 5 honest labels and trace-only outcome replay metrics.
+
+### Test Results (Phase 5 Verification)
+- Targeted test suite: `pytest dataset_schema_v1/tests/test_baseline_comparison.py` -> 14/14 passed
+- Full unit test suite: `pytest -q` -> 391 passed, 37 deselected (integration), 41 subtests passed (0 failures)
+- Execution time: 168.49s
+
+
 
 

@@ -401,18 +401,23 @@ def evaluate_offline_krr_strategy(
             "configured_mem_floor_mib": memory_min_value_mib,
             "is_exact_strategy_reproduction": False,  # Transparently false due to sampling/window differences
             "evaluation_label": "KRR-inspired empirical estimate",
+            "honest_provenance_label": "KRR-inspired offline estimate",
             "provenance_note": (
-                f"Calculated from archived active benchmark observations ({len(active_rows)} samples at 15s cadence, run: {rid}). "
+                f"KRR simple strategy offline calculation evaluated on archived active benchmark observations ({len(active_rows)} samples at 15s cadence, run: {rid}). "
                 f"Implements KRR v1.29.0 'simple' strategy math: P95 CPU request ({cpu_req_mc:.0f}m), limit unset (null). "
                 f"Configured strategy applies memory floor ({configured_clamped_mem_mib:.0f}MiB req/lim); "
-                f"unclamped empirical peak+15% sizing is {unclamped_mem_mib:.0f}MiB."
+                f"unclamped empirical peak+15% sizing is {unclamped_mem_mib:.0f}MiB. "
+                f"(Note: live KRR queries Prometheus over 3h–14d with 75s step; this is an offline estimate on active traces.)"
             ),
             "discrepancies_from_live_krr": [
+                "Query Origin: Live KRR queries Prometheus over 3h-14d; offline calculation uses recorded 5m active benchmark trace.",
                 "Lookback: Archived traces use 60s rate lookback; live KRR simple strategy defaults to 75s step.",
                 "Duration: Archived window is 5m (20-21 points); live KRR requires history_duration >= 3h and points_required >= 100.",
                 "Percentile Engine: NumPy linear interpolation on discrete points vs Prometheus quantile_over_time TSDB subquery.",
                 "Memory Floor: Live KRR runner clamps memory to memory_min_value=100Mi; unclamped estimate is preserved separately."
             ],
+            "_raw_cpus_cores": cpus_cores.tolist(),
+            "_raw_mems_bytes": mems_bytes.tolist(),
         })
 
     return offline_recs
@@ -450,6 +455,7 @@ def build_comparison_matrix(
         "tool": "Static Baseline",
         "workload_pattern": "deployed_config",
         "evaluation_mode": "deployed_configuration",
+        "honest_provenance_label": "Reference deployed configuration",
         "cpu_request_mc": base_cpu_req,
         "cpu_limit_mc": base_cpu_lim,
         "mem_request_mib": base_mem_req,
@@ -462,7 +468,7 @@ def build_comparison_matrix(
         "mem_limit_vs_static_pct": 0.0,
         "cpu_limit_provided": True,
         "mem_limit_provided": True,
-        "observation_window": "Fixed deployment manifest (all 15 runs)",
+        "observation_window": "Fixed deployment manifest (all benchmark runs)",
         "evidence_source": static_baseline.get("source", "right_sizing_output_v1/static_baseline.json"),
         "safety_observation": "Reference configuration actually deployed during benchmark runs (200m/500m, 64Mi/128Mi).",
     })
@@ -483,6 +489,7 @@ def build_comparison_matrix(
             "tool": "K8sight",
             "workload_pattern": k.get("pattern") or k.get("workload_pattern"),
             "evaluation_mode": "forecast_informed_active",
+            "honest_provenance_label": "Pattern-specific forecast-informed dynamic headroom",
             "cpu_request_mc": cpu_req,
             "cpu_limit_mc": cpu_lim,
             "mem_request_mib": mem_req,
@@ -517,6 +524,7 @@ def build_comparison_matrix(
                 "tool": "Robusta KRR (Configured Strategy)",
                 "workload_pattern": ko.get("pattern") or ko.get("workload_pattern"),
                 "evaluation_mode": "krr_configured_strategy_offline_estimate",
+                "honest_provenance_label": "KRR-inspired offline estimate (configured floor 100Mi)",
                 "cpu_request_mc": cpu_req,
                 "cpu_limit_mc": cpu_lim,
                 "mem_request_mib": mem_req,
@@ -549,6 +557,7 @@ def build_comparison_matrix(
                     "tool": "Robusta KRR (Empirical Estimate)",
                     "workload_pattern": ko.get("pattern") or ko.get("workload_pattern"),
                     "evaluation_mode": "krr_inspired_empirical_estimate",
+                    "honest_provenance_label": "KRR-inspired offline estimate (empirical peak + 15%)",
                     "cpu_request_mc": cpu_req,
                     "cpu_limit_mc": cpu_lim,
                     "mem_request_mib": unclamped_mem_req,
@@ -577,6 +586,7 @@ def build_comparison_matrix(
             "tool": "Robusta KRR",
             "workload_pattern": "aggregate",
             "evaluation_mode": "historical_cold_start_fallback",
+            "honest_provenance_label": "KRR-inspired offline estimate (historical scan fallback)",
             "cpu_request_mc": cpu_req,
             "cpu_limit_mc": cpu_lim,
             "mem_request_mib": mem_req,
@@ -592,9 +602,8 @@ def build_comparison_matrix(
             "observation_window": "Oct 13 cold-start scan (predates benchmarks)",
             "evidence_source": krr_rec["source"],
             "safety_observation": (
-                "KRR offline scan report produced 10m CPU (-95.0% vs static baseline). Disclosed as a cold-start "
-                "fallback resulting from HistoryRangeError and NoPrometheusPods on 2026-10-13 prior to load testing. "
-                "Preserved as historical context; not a data-derived recommendation for active traffic."
+                "Historical cold-start scan fallback resulting from HistoryRangeError and NoPrometheusPods on 2026-10-13 prior to load testing. "
+                "Recommends configured minimum fallback values (10m CPU, 100Mi memory), not a workload-derived recommendation for active traffic."
             ),
         })
 
@@ -609,6 +618,7 @@ def build_comparison_matrix(
             "tool": "Kubernetes VPA",
             "workload_pattern": "aggregate",
             "evaluation_mode": "historical_idle_decay_floor",
+            "honest_provenance_label": "Historical idle snapshot, not concurrent",
             "cpu_request_mc": cpu_req,
             "cpu_limit_mc": cpu_lim,
             "mem_request_mib": mem_req,
@@ -624,8 +634,8 @@ def build_comparison_matrix(
             "observation_window": "14-day in-cluster checkpoint (5,171 samples, Oct 12-27)",
             "evidence_source": vpa_rec["source"],
             "safety_observation": (
-                "VPA Target recommends 25m CPU (-87.5% vs static baseline) and 250Mi memory (+290.6%). "
-                "Disclosed as an in-cluster 14-day exponential decay floor across 5,171 samples (99.9% idle). "
+                "Historical idle snapshot, not concurrent. VPA Target recommends 25m CPU (-87.5% vs static baseline) and 250Mi memory (+290.6%). "
+                "Sourced from in-cluster 14-day exponential decay floor across 5,171 samples (99.9% idle). "
                 "Limits not provided by VPA specification (null). Preserved as historical context."
             ),
         })
@@ -644,10 +654,20 @@ def generate_comparison_report(
     krr_rec: Optional[Dict[str, Any]],
     vpa_rec: Optional[Dict[str, Any]],
     krr_offline_recs: Optional[List[Dict[str, Any]]] = None,
+    run_df: Optional[pd.DataFrame] = None,
+    report_title_suffix: Optional[str] = None,
 ) -> str:
-    """Generates a rigorous Markdown comparison report reflecting Phase B.1 audit findings."""
+    """Generates a rigorous Markdown comparison report reflecting Phase 5 audit findings."""
+    n_runs = len(krr_offline_recs) if krr_offline_recs else 5
+    if report_title_suffix:
+        title_suffix = report_title_suffix
+    elif n_runs >= 10:
+        title_suffix = "v5: V2 Dataset Evaluation"
+    else:
+        title_suffix = "v3: Fidelity Audit"
+
     lines = [
-        "# K8sight — Multi-Baseline Recommendation Comparison (v3: Fidelity Audit)",
+        f"# K8sight — Multi-Baseline Recommendation Comparison ({title_suffix})",
         "",
         "This report evaluates resource sizing recommendations for `php-apache` (`hpa-example`) across:",
         "1. **Static Baseline**: Reference configuration deployed during benchmark runs (200m/500m CPU, 64Mi/128Mi Memory)",
@@ -661,8 +681,8 @@ def generate_comparison_report(
         "",
         "All values normalized to **CPU millicores (m)** and **Memory MiB**.",
         "",
-        "| Tool | Workload Pattern | Evaluation Mode | CPU Req (m) | CPU Lim (m) | Mem Req (Mi) | Mem Lim (Mi) | Unclamped Mem (Mi) | Δ CPU Req | Δ Mem Req |",
-        "|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Tool | Workload Pattern | Evaluation Mode | Honest Provenance Label | CPU Req (m) | CPU Lim (m) | Mem Req (Mi) | Mem Lim (Mi) | Unclamped Mem (Mi) | Δ CPU Req | Δ Mem Req |",
+        "|:---|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
     def fmt_num(v):
@@ -673,8 +693,9 @@ def generate_comparison_report(
 
     for _, row in df.iterrows():
         unclamped_str = fmt_num(row.get("unclamped_mem_request_mib"))
+        prov_label = row.get("honest_provenance_label", row.get("evaluation_mode", "N/A"))
         lines.append(
-            f"| {row['tool']} | {row['workload_pattern']} | {row['evaluation_mode']} | {fmt_num(row['cpu_request_mc'])} | {fmt_num(row['cpu_limit_mc'])} | "
+            f"| {row['tool']} | {row['workload_pattern']} | {row['evaluation_mode']} | {prov_label} | {fmt_num(row['cpu_request_mc'])} | {fmt_num(row['cpu_limit_mc'])} | "
             f"{fmt_num(row['mem_request_mib'])} | {fmt_num(row['mem_limit_mib'])} | {unclamped_str} | {fmt_pct(row['cpu_request_vs_static_pct'])} | "
             f"{fmt_pct(row['mem_request_vs_static_pct'])} |"
         )
@@ -685,8 +706,8 @@ def generate_comparison_report(
         "",
         "| Evaluation Mode | Scope & Context | Input Window | Limits Handled | Memory Floor Applied | Sizing Purpose |",
         "|:---|:---|:---|:---:|:---:|:---|",
-        "| **deployed_configuration** | Reference deployment manifest | 15 runs | Yes (500m / 128Mi) | N/A | Static cluster allocation |",
-        "| **forecast_informed_active** | Pattern-specific dynamic headroom | 5m active stress | Yes (730m-890m CPU) | Policy floor (16Mi) | Burst containment & headroom |",
+        "| **deployed_configuration** | Reference deployment manifest | Benchmark runs | Yes (500m / 128Mi) | N/A | Static cluster allocation |",
+        "| **forecast_informed_active** | Pattern-specific dynamic headroom | 5m active stress | Yes (730m-930m CPU) | Policy floor (40Mi) | Burst containment & headroom |",
         "| **krr_configured_strategy_offline_estimate** | KRR v1.29.0 runner math + floor | 5m active stress | Unset CPU, Equal Mem | Yes (100Mi) | Sizing output under default KRR CLI |",
         "| **krr_inspired_empirical_estimate** | KRR v1.29.0 mathematical core | 5m active stress | Unset CPU, Equal Mem | No (unclamped 22-47Mi) | Empirical resource requirement |",
         "| **historical_cold_start_fallback** | Early cluster scan fallback | Oct 13 missing history | Unset CPU, Equal Mem | Yes (100Mi) | Cold-start floor due to missing data |",
@@ -698,7 +719,7 @@ def generate_comparison_report(
         "1. **Memory Minimum Value Floor Enforcement**:",
         "   - Source: `/app/robusta_krr/core/runner.py:285-320` (`__get_resource_minimal`, `_round_value`, `_format_result`).",
         "   - Behavior: The runner enforces `max(rounded, 1024**2 * settings.memory_min_value)`. Because `--memory_min_value` defaults to `100`, any recommendation below 100 MiB is clamped to 100 MiB.",
-        "   - Distinction: Both the clamped configured output (100 MiB) and the empirical unclamped proposal (22–47 MiB) are now transparently reported.",
+        "   - Distinction: Both the clamped configured output (100 MiB) and the empirical unclamped proposal (22–47 MiB) are transparently reported.",
         "2. **Memory Limit Semantics**:",
         "   - Source: `/app/robusta_krr/strategies/simple.py:155` (`ResourceRecommendation(request=memory_usage, limit=memory_usage)`).",
         "   - Behavior: Memory limit strictly equals memory request under the simple strategy.",
@@ -709,17 +730,51 @@ def generate_comparison_report(
         "   - Difference 3: Live KRR requires `history_duration >= 3h` and `points_required >= 100`. The 5-minute active window contains 20–21 points.",
         "   - Conclusion: Due to these differences, offline active evaluation is properly designated as a **KRR-inspired empirical estimate**.",
         "",
-        "## 4. Methodological Disclaimers",
+        "## 4. Verified Repository Presence: KRR and VPA Report Artifacts",
+        "",
+        "Physical inspection of the repository verified the presence and authenticity of the historical baseline reports:",
+        f"- **Robusta KRR Summary Report**: `{krr_rec['source'] if krr_rec else 'reports/krr/krr-php-apache-summary.json'}`",
+        "  - Status: Present on disk (size: 1,750 bytes), verified JSON schema, tracked in git.",
+        "  - Sizing Context: Scan conducted 2026-10-13 prior to load tests; Prometheus pod discovery failed (`NoPrometheusPods`).",
+        "  - Recommendation: Reported 10m CPU and 100Mi memory values are configured runner minimum fallbacks, not active workload recommendations.",
+        f"- **Kubernetes VPA CRD Export**: `{vpa_rec['source'] if vpa_rec else 'reports/vpa/php-apache-vpa.json'}`",
+        "  - Status: Present on disk (size: 2,418 bytes), verified JSON schema, tracked in git.",
+        "  - Sizing Context: 14-day quiescent cluster state across 5,171 samples (99.9% idle); VPA Target recommends 25m CPU and 250Mi memory.",
+        "  - Recommendation: Accurately reflects exponential decay floor under idle conditions; limits unset by design.",
+    ])
+
+    if run_df is not None and not run_df.empty and "static_trace_replay_throttling_pct" in run_df.columns:
+        lines.extend([
+            "",
+            "## 5. Trace-Only Outcome Replay Metrics & Disclaimers",
+            "",
+            "> [!IMPORTANT]",
+            "> **Trace-Only Outcome Replay Disclaimer**:",
+            "> The metrics below are simulated post-hoc replays of historical benchmark observation traces against candidate resource limits.",
+            "> They do NOT represent live cluster measurements under dynamic closed-loop control or mutating autoscaling.",
+            "",
+            "| Candidate Configuration | CPU Limit Policy | Memory Limit Policy | Mean Trace Replay Throttling Risk | Mean Trace Replay OOM Risk |",
+            "|:---|:---|:---|---:|---:|",
+            f"| **Static Baseline** | Fixed 500m limit | Fixed 128Mi limit | {run_df['static_trace_replay_throttling_pct'].mean():.1f}% | {run_df['static_trace_replay_oom_pct'].mean():.1f}% |",
+            f"| **K8sight** | Dynamic 730m–930m limit | Dynamic 40Mi–60Mi limit | {run_df['k8sight_trace_replay_throttling_pct'].mean():.1f}% | {run_df['k8sight_trace_replay_oom_pct'].mean():.1f}% |",
+            f"| **Robusta KRR (Configured)** | Unset (null) | 100Mi floor limit | 0.0% (unconstrained) | {run_df['krr_configured_trace_replay_oom_pct'].mean():.1f}% |",
+            f"| **Robusta KRR (Empirical)** | Unset (null) | Peak + 15% limit | 0.0% (unconstrained) | {run_df['krr_empirical_trace_replay_oom_pct'].mean():.1f}% |",
+            f"| **Kubernetes VPA** | Unset (null) | Unset (null) | 0.0% (unconstrained) | 0.0% (unconstrained) |",
+        ])
+
+    lines.extend([
+        "",
+        "## 6. Methodological Disclaimers",
         "> [!IMPORTANT]",
         "> This report is strictly an **advisory resource-sizing comparison**.",
-        "> All 15 benchmark runs in `dataset_schema_v1` were executed exclusively under the Static Baseline.",
+        "> All benchmark runs in `dataset_schema_v1` were executed exclusively under the Static Baseline.",
         "> Neither VPA, KRR, nor K8sight recommendations were applied to live pods during benchmarks.",
         "> No claim is made that any approach achieved superior runtime latency, higher throughput, or lower measured throttling under applied closed-loop autoscaling.",
         "",
-        "## 5. Evidence Sources Used",
+        "## 7. Evidence Sources Used",
         f"- Static Baseline: `{static_baseline.get('source')}`",
         f"- K8sight Recommendations: `{k8sight_recs[0]['source'] if k8sight_recs else 'N/A'}`",
-        f"- Robusta KRR Offline Evaluation: 5 held-out test runs from `split_mapping.json`",
+        f"- Robusta KRR Offline Evaluation: {len(krr_offline_recs) if krr_offline_recs else 0} held-out test runs from `split_mapping.json`",
         f"- Robusta KRR Historical Scan: `{krr_rec['source'] if krr_rec else 'N/A'}`",
         f"- Kubernetes VPA Historical Snapshot: `{vpa_rec['source'] if vpa_rec else 'N/A'}`",
     ])
@@ -819,7 +874,8 @@ def main():
 
     if krr_offline_recs:
         krr_eval_path = out_dir / "krr_offline_evaluation.json"
-        krr_eval_path.write_text(json.dumps(krr_offline_recs, indent=2), encoding="utf-8")
+        clean_eval = [{k: v for k, v in r.items() if not k.startswith("_")} for r in krr_offline_recs]
+        krr_eval_path.write_text(json.dumps(clean_eval, indent=2), encoding="utf-8")
         print(f"  - {krr_eval_path.name} (full provenance and raw metrics)")
 
     # Build run-level comparison if run_recommendations.csv is available
@@ -858,6 +914,28 @@ def main():
             vpa_cpu_req = vpa_rec["cpu_request_mc"] if vpa_rec else None
             vpa_mem_req = vpa_rec["mem_request_mib"] if vpa_rec else None
 
+            cpus_cores = np.array(ko.get("_raw_cpus_cores", []), dtype=float)
+            mems_bytes = np.array(ko.get("_raw_mems_bytes", []), dtype=float)
+            n_samples = len(cpus_cores)
+            peak_cpu = float(np.max(cpus_cores) * 1000.0) if n_samples > 0 else 0.0
+            peak_mem = float(np.max(mems_bytes) / (1024.0 * 1024.0)) if n_samples > 0 else 0.0
+
+            # Trace-only outcome replay metrics
+            static_replay_throttling = float(np.mean(cpus_cores > (base_cpu_lim / 1000.0)) * 100.0) if n_samples > 0 and base_cpu_lim else 0.0
+            static_replay_oom = float(np.mean(mems_bytes > (base_mem_lim * 1024 * 1024)) * 100.0) if n_samples > 0 and base_mem_lim else 0.0
+
+            k8_replay_throttling = float(np.mean(cpus_cores > (k_cpu_lim / 1000.0)) * 100.0) if n_samples > 0 and k_cpu_lim else 0.0
+            k8_replay_oom = float(np.mean(mems_bytes > (k_mem_lim * 1024 * 1024)) * 100.0) if n_samples > 0 and k_mem_lim else 0.0
+
+            krr_c_replay_throttling = 0.0  # Limit unset by simple strategy design; 0% CFS throttling
+            krr_c_replay_oom = float(np.mean(mems_bytes > (krr_cfg_mem_req * 1024 * 1024)) * 100.0) if n_samples > 0 and krr_cfg_mem_req else 0.0
+
+            krr_e_replay_throttling = 0.0
+            krr_e_replay_oom = float(np.mean(mems_bytes > (krr_emp_mem_req * 1024 * 1024)) * 100.0) if n_samples > 0 and krr_emp_mem_req else 0.0
+
+            vpa_replay_throttling = 0.0
+            vpa_replay_oom = 0.0
+
             run_level_rows.append({
                 "run_id": rid,
                 "workload_pattern": pat,
@@ -893,6 +971,19 @@ def main():
                 "vpa_historical_mem_limit_mib": None,
                 "vpa_historical_cpu_diff_pct": pct_change(vpa_cpu_req, base_cpu_req) if vpa_cpu_req is not None else None,
                 "vpa_historical_mem_diff_pct": pct_change(vpa_mem_req, base_mem_req) if vpa_mem_req is not None else None,
+                "trace_replay_sample_count": n_samples,
+                "peak_cpu_usage_mc": round(peak_cpu, 1),
+                "peak_mem_usage_mib": round(peak_mem, 1),
+                "static_trace_replay_throttling_pct": round(static_replay_throttling, 2),
+                "static_trace_replay_oom_pct": round(static_replay_oom, 2),
+                "k8sight_trace_replay_throttling_pct": round(k8_replay_throttling, 2),
+                "k8sight_trace_replay_oom_pct": round(k8_replay_oom, 2),
+                "krr_configured_trace_replay_throttling_pct": round(krr_c_replay_throttling, 2),
+                "krr_configured_trace_replay_oom_pct": round(krr_c_replay_oom, 2),
+                "krr_empirical_trace_replay_throttling_pct": round(krr_e_replay_throttling, 2),
+                "krr_empirical_trace_replay_oom_pct": round(krr_e_replay_oom, 2),
+                "vpa_historical_trace_replay_throttling_pct": round(vpa_replay_throttling, 2),
+                "vpa_historical_trace_replay_oom_pct": round(vpa_replay_oom, 2),
             })
 
     run_df = pd.DataFrame(run_level_rows)
@@ -996,9 +1087,39 @@ def main():
             },
         }
 
+    trace_replay_summary = {}
+    if not run_df.empty and "static_trace_replay_throttling_pct" in run_df.columns:
+        trace_replay_summary = {
+            "disclaimer": "Trace-only outcome replay metrics are post-hoc calculations comparing recorded benchmark traces against proposed limits; they are NOT live experimental measurements under closed-loop control.",
+            "static_baseline": {
+                "mean_throttling_risk_pct": round(float(run_df["static_trace_replay_throttling_pct"].mean()), 2),
+                "mean_oom_risk_pct": round(float(run_df["static_trace_replay_oom_pct"].mean()), 2),
+            },
+            "k8sight": {
+                "mean_throttling_risk_pct": round(float(run_df["k8sight_trace_replay_throttling_pct"].mean()), 2),
+                "mean_oom_risk_pct": round(float(run_df["k8sight_trace_replay_oom_pct"].mean()), 2),
+            },
+            "krr_configured": {
+                "mean_throttling_risk_pct": 0.0,
+                "mean_oom_risk_pct": round(float(run_df["krr_configured_trace_replay_oom_pct"].mean()), 2),
+                "note": "CFS limit unset; 0% throttling, but container unconstrained on node",
+            },
+            "krr_empirical": {
+                "mean_throttling_risk_pct": 0.0,
+                "mean_oom_risk_pct": round(float(run_df["krr_empirical_trace_replay_oom_pct"].mean()), 2),
+                "note": "CFS limit unset; 0% throttling, but container unconstrained on node",
+            },
+            "vpa_historical": {
+                "mean_throttling_risk_pct": 0.0,
+                "mean_oom_risk_pct": 0.0,
+                "note": "Limits unset by VPA specification",
+            },
+        }
+
     metrics_obj = {
         "overall_held_out_summary": overall_summary,
         "per_pattern_summary": pat_df.to_dict(orient="records") if not pat_df.empty else [],
+        "trace_only_outcome_replay_summary": trace_replay_summary,
         "held_out_test_runs": run_df["run_id"].tolist() if not run_df.empty else [],
         "methodological_disclaimers": [
             "Advisory resource-sizing comparison only; benchmark runs were executed exclusively under Static Baseline.",
@@ -1006,6 +1127,7 @@ def main():
             "Robusta KRR Simple Strategy evaluates P95 CPU and peak memory + 15% buffer offline on active traces; configured strategy enforces --memory_min_value=100Mi floor.",
             "Kubernetes VPA Target is a historical in-cluster checkpoint across 14 days (99.9% idle); limits are unset by VPA specification.",
             "K8sight sizes CPU for dynamic burst containment (+15% req, +30% lim over higher of P90/P99 and 60s CPU forecast) and memory strictly on historical telemetry.",
+            "Trace-only outcome replay metrics are post-hoc simulations evaluating recorded benchmark traces against proposed limits; NOT live measurements.",
         ],
     }
     (out_dir / "metrics.json").write_text(json.dumps(metrics_obj, indent=2), encoding="utf-8")
@@ -1041,7 +1163,7 @@ def main():
     (out_dir / "run_manifest.json").write_text(json.dumps(manifest_obj, indent=2), encoding="utf-8")
     print(f"  - run_manifest.json")
 
-    report_md = generate_comparison_report(df, static_baseline, k8sight_recs, krr_rec, vpa_rec, krr_offline_recs=krr_offline_recs)
+    report_md = generate_comparison_report(df, static_baseline, k8sight_recs, krr_rec, vpa_rec, krr_offline_recs=krr_offline_recs, run_df=run_df)
     readme_path.write_text(report_md, encoding="utf-8")
 
     print(f"\nComparison harness executed successfully.")

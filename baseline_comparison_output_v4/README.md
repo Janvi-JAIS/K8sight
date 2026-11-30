@@ -1,4 +1,4 @@
-# K8sight — Multi-Baseline Recommendation Comparison (v3: Fidelity Audit)
+# K8sight — Multi-Baseline Recommendation Comparison (v4: V2 Dataset Evaluation)
 
 This report evaluates resource sizing recommendations for `php-apache` (`hpa-example`) across:
 1. **Static Baseline**: Reference configuration deployed during benchmark runs (200m/500m CPU, 64Mi/128Mi Memory)

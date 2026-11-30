@@ -5,9 +5,9 @@
   "k8sight_recommendations_sha256": "c1e785afa89d5ec1a22869dac0dcd759c4e258e52de2857df285ddc8ad544d30",
   "split_mapping_file": "/home/janvee/k8sight-locust/dataset_schema_v1/training_datasets/k8sight_cpu_memory_v2/split_mapping.json",
   "split_mapping_sha256": "c638d49b1a6c2b6fff5f5084907240b328ac614f89885caa19d41977e6ffa209",
-  "krr_report_source": "reports/krr/krr-php-apache-summary.json",
+  "krr_report_source": "/home/janvee/k8sight-locust/reports/krr/krr-php-apache-summary.json",
   "krr_report_sha256": "ea595f19732d805528597ffa00ba3954e13ca65a48bd3295d1504f8cf64b0417",
-  "vpa_report_source": "reports/vpa/php-apache-vpa.json",
+  "vpa_report_source": "/home/janvee/k8sight-locust/reports/vpa/php-apache-vpa.json",
   "vpa_report_sha256": "54bbd7a896a5ab5f774c21d697d12e38201da4d57362d8b3356a041df04f2482",
   "total_held_out_runs_evaluated": 10,
   "held_out_test_run_ids": [
