@@ -170,7 +170,7 @@ export default function MainLayout() {
                 className={`badge ${isReferenceWorkload ? "badge-success" : "badge-primary"}`}
                 style={{ padding: "2px 6px", fontSize: "11px" }}
               >
-                {isReferenceWorkload ? "Validated Reference" : "Unvalidated Candidate"}
+                {isReferenceWorkload ? "Validated Reference" : "Integrated Workload"}
               </span>
             </NavLink>
           </div>
