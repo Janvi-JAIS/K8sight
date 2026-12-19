@@ -27,6 +27,13 @@ from compare_right_sizing_baselines import (
     build_comparison_matrix,
 )
 
+import pathlib
+_ROOT = pathlib.Path(__file__).resolve().parents[2]
+pytestmark = pytest.mark.skipif(
+    not (_ROOT / "right_sizing_output" / "static_baseline.json").exists(),
+    reason="Local run data is not in git; see README 'Data availability'.",
+)
+
 PROJECT_ROOT = Path(os.environ.get("K8SIGHT_DATA_DIR", str(Path(__file__).resolve().parent.parent.parent)))
 
 

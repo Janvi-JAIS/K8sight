@@ -116,7 +116,7 @@ def audit_data_availability(project_root=None):
     print(f"--- 2. Acceptance-Record Artifacts Audit ---")
     print(f"Acceptance record JSON files found: {total_records}")
     print(f"Total source_artifacts referenced in acceptance records: {total_artifacts}")
-    print(f"Present source_artifacts: {len(present_artifacts)} / {total_artifacts} (100% on disk)")
+    print(f"Present source_artifacts: {len(present_artifacts)} / {total_artifacts} ({100*len(present_artifacts)/max(total_artifacts,1):.0f}% on disk)")
     print(f"Missing source_artifacts: {len(missing_artifacts)}")
     print()
 

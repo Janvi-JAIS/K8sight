@@ -212,7 +212,7 @@ Forecasting predicts CPU millicores across four 15-second horizons (15s, 30s, 45
   - **Predicted-Routed MAE**: **65.99 mc** (RMSE: 85.39 mc).
   - **Naive Baseline MAE**: **68.00 mc** (RMSE: 90.01 mc).
   - **Routing Overhead ($\Delta$ MAE)**: **+1.58 mc (+2.4%)**, paired t-test $p = 0.584$ (statistically indistinguishable from oracle routing).
-- Even with 3 misclassified test runs, pattern-routed forecasting achieves robust error bounds and substantially outperforms static allocation.
+- Even with 3 misclassified test runs, pattern-routed forecasting is modestly better than the naive baseline overall (65.99 vs 68.00 mc MAE). The gain comes mainly from increasing workloads; stable workloads were worse than naive after routing, because misclassified runs were sent to the wrong forecasting model.
 
 ### Linux CFS Quota Throttling & Lower-Bound Estimation
 
